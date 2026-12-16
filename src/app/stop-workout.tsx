@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Phone } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import { Button, Page, Row, Txt } from '../components/ui';
+import { Button, Page, Row, Txt, goBack } from '../components/ui';
 import { EMERGENCY_STEPS, PAIN_STEPS, SYMPTOMS, type Symptom } from '../domain/safety';
 import { useApp } from '../state/app';
 import { space } from '../theme';
@@ -17,7 +17,7 @@ export default function StopWorkout() {
   if (!chosen) {
     const first = params.symptom === 'pain' ? [...SYMPTOMS].reverse() : SYMPTOMS;
     return (
-      <Page modal title="Stop and rest." subtitle="What are you feeling? Tapping one ends your workout and saves it." footer={<Button kind="quiet" title="Go back. I’m okay" onPress={() => router.back()} />}>
+      <Page modal full title="Stop and rest." subtitle="What are you feeling? Tapping one ends your workout and saves it." footer={<Button kind="quiet" title="Go back. I’m okay" onPress={() => goBack()} />}>
         <View style={{ marginTop: space.xl, gap: space.s }}>
           {first.map((x) => <Button key={x.id} big kind="secondary" title={x.label} onPress={() => choose(x)} />)}
           <Button kind="warm" icon={Phone} title="Call 911" onPress={() => Linking.openURL('tel:911')} style={{ marginTop: space.m }} />
@@ -27,7 +27,7 @@ export default function StopWorkout() {
   }
   const steps = chosen.emergency ? EMERGENCY_STEPS : PAIN_STEPS;
   return (
-    <Page modal title={chosen.emergency ? 'Stop. Get help if you need it.' : 'Stop and let it settle.'} footer={<>
+    <Page modal full title={chosen.emergency ? 'Stop. Get help if you need it.' : 'Stop and let it settle.'} footer={<>
       <Button big kind="warm" icon={Phone} title="Call 911" onPress={() => Linking.openURL('tel:911')} />
       <Button kind="secondary" title="Close" onPress={() => router.dismissTo('/')} />
     </>}>

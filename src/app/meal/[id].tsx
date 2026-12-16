@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { FullnessAsk } from '../../components/fullness';
 import { MealArt, mealTime } from '../../components/mealRow';
 import { PortionList } from '../../components/plate';
-import { Button, IconButton, Page, Section, Txt } from '../../components/ui';
+import { Button, IconButton, Page, Section, Txt, goBack } from '../../components/ui';
 import { ingredient } from '../../content/ingredients';
 import { addDays, minutesOfDay, relativeDay } from '../../domain/dates';
 import { formatQty, restrictionFor, slotForTime } from '../../domain/food';
@@ -34,10 +34,10 @@ export default function MealDetail() {
     <Page title={meal.name} subtitle={`${mealTime(meal)}. ${isToday ? '' : `${relativeDay(date, today)}. `}${slot === 'sweet' ? 'Something sweet' : slot[0].toUpperCase() + slot.slice(1)}`}
       right={<IconButton icon={Heart} label={fav ? 'Remove from favorites' : 'Save to favorites'} color={fav ? 'accentText' : 'text'} onPress={() => attempt(() => actions.toggleFavorite(meal.id))} />}
       footer={log ? <FullnessAsk log={log} /> : <>
-        {isToday ? <Button big title="Ate this" onPress={() => attempt(() => actions.logMeal({ date, slot, mealId: meal.id, label: meal.name }))} /> : !planned && <Button title={`Plan it for ${relativeDay(date, today).toLowerCase()}`} onPress={() => attempt(async () => { await actions.setPlan(date, slot, meal.id); router.back(); })} />}
+        {isToday ? <Button big title="Ate this" onPress={() => attempt(() => actions.logMeal({ date, slot, mealId: meal.id, label: meal.name }))} /> : !planned && <Button title={`Plan it for ${relativeDay(date, today).toLowerCase()}`} onPress={() => attempt(async () => { await actions.setPlan(date, slot, meal.id); goBack(); })} />}
         <View style={{ flexDirection: 'row', gap: space.s }}>
           {planned ? <Button style={{ flex: 1 }} kind="secondary" title="Something else" onPress={() => attempt(async () => { const next = await actions.swapMeal(date, slot); if (next) router.setParams({ id: next.id, date, slot }); })} />
-            : isToday && <Button style={{ flex: 1 }} kind="secondary" title="Plan for today" onPress={() => attempt(async () => { await actions.setPlan(date, slot, meal.id); router.back(); })} />}
+            : isToday && <Button style={{ flex: 1 }} kind="secondary" title="Plan for today" onPress={() => attempt(async () => { await actions.setPlan(date, slot, meal.id); goBack(); })} />}
           {isToday && <Button style={{ flex: 1 }} kind="secondary" title="Ate other" onPress={() => router.push(`/log-food?slot=${slot}`)} />}
         </View>
       </>}>
@@ -50,10 +50,10 @@ export default function MealDetail() {
       {meal.steps.length > 0 && <Section title={meal.eatOut ? 'How to order' : 'How to make it'}>{meal.steps.map((x, i) => <View key={i} style={{ flexDirection: 'row', gap: space.m }}><Txt v="heading" color="muted" style={{ width: 20 }}>{i + 1}</Txt><Txt style={{ flex: 1 }}>{x}</Txt></View>)}</Section>}
       {meal.swaps.length > 0 && <Section title="Easy swaps">{meal.swaps.map((x) => <Txt key={x}>{x}</Txt>)}</Section>}
       <Section>
-        {isToday && <Button kind="secondary" title="Have it again tomorrow" onPress={() => attempt(async () => { await actions.setPlan(addDays(today, 1), slot, meal.id); router.back(); })} />}
+        {isToday && <Button kind="secondary" title="Have it again tomorrow" onPress={() => attempt(async () => { await actions.setPlan(addDays(today, 1), slot, meal.id); goBack(); })} />}
         {meal.custom && <>
           <Button kind="secondary" icon={Camera} title="Edit this meal" onPress={() => router.push(`/meal-edit?id=${meal.id}`)} />
-          <Button kind="quiet" title="Delete this meal" onPress={async () => { if (await confirm('Delete this meal?', 'Days you already logged it stay in your history.', 'Delete', true) && await attempt(() => actions.deleteCustomMeal(meal.id))) router.back(); }} />
+          <Button kind="quiet" title="Delete this meal" onPress={async () => { if (await confirm('Delete this meal?', 'Days you already logged it stay in your history.', 'Delete', true) && await attempt(() => actions.deleteCustomMeal(meal.id))) goBack(); }} />
         </>}
       </Section>
     </Page>

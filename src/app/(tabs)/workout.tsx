@@ -48,7 +48,7 @@ export default function Workout() {
       ) : gate.mode !== 'open' ? (
         <Panel style={{ marginTop: space.xl }}>
           <HeartPulse size={28} color={c.warmText} /><Txt v="title">{gate.title}</Txt><Txt color="muted">{gate.body}</Txt>
-          <Button title="Log a gym visit" onPress={() => router.push('/log-visit')} disabled={gate.mode === 'hold'} />
+          <Button title="Log a gym visit" kind={gate.mode === 'hold' ? 'secondary' : 'primary'} onPress={() => router.push('/log-visit')} />
           <Button kind="secondary" title="Health and safety" onPress={() => router.push('/health')} />
         </Panel>
       ) : template ? (

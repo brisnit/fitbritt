@@ -1,6 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Keyboard, Linking, View } from 'react-native';
 import { TabScreen } from '../../components/tabScreen';
 import { Button, Chip, Field, LinkText, Panel, Rise, Section, Txt, Wrap } from '../../components/ui';
 import { insights, QUESTIONS, type CoachLink, type CoachReply } from '../../domain/coach';
@@ -13,15 +13,15 @@ export default function Coach() {
   const router = useRouter();
   const now = useNow();
   const [text, setText] = useState('');
-  const [reply, setReply] = useState<{ q: string; a: CoachReply } | null>(null);
+  const [reply, setReply] = useState<{ q: string; a: CoachReply; n: number } | null>(null);
   const notes = insights(sel.coachFacts(s, now)).slice(0, 3);
   const open = (l: CoachLink) => { if (l.url.startsWith('tel:')) void Linking.openURL(l.url); else router.push(l.url as Href); };
-  const ask = (q: string) => { if (q.trim()) void attempt(async () => { setReply({ q, a: await actions.askCoach(q) }); setText(''); }); };
+  const ask = (q: string) => { if (q.trim()) void attempt(async () => { const a = await actions.askCoach(q); Keyboard.dismiss(); setReply({ q, a, n: Date.now() }); setText(''); }); };
   const earlier = [...s.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(0, reply ? -2 : undefined).slice(-8);
   return (
-    <TabScreen title="Coach">
+    <TabScreen title="Coach" topKey={reply ? String(reply.n) : undefined}>
       {reply ? (
-        <Rise key={reply.a.text} style={{ marginTop: space.l, gap: space.m }}>
+        <Rise key={reply.n} style={{ marginTop: space.l, gap: space.m }}>
           <Txt color="muted">{reply.q}</Txt><Txt v="title" accessibilityLiveRegion="polite">{reply.a.text}</Txt>
           {reply.a.links.map((l, i) => <Button key={l.url} kind={i === 0 ? 'primary' : 'secondary'} title={l.label} onPress={() => open(l)} />)}
           <LinkText title="Ask something else" onPress={() => setReply(null)} />

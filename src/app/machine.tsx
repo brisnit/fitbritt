@@ -1,9 +1,9 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Camera, Image as ImageIcon } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, Choices, Field, LinkText, Page, Section, Txt } from '../components/ui';
+import { Button, Choices, Field, LinkText, Page, Section, Txt, goBack } from '../components/ui';
 import type { LoadUnit, WeightSource } from '../domain/types';
 import { deletePhotoFile, photoUri, pickPhoto } from '../services/photos';
 import { confirm, useApp } from '../state/app';
@@ -15,7 +15,6 @@ const num = (t: string) => { const v = Number(t.replace(',', '.')); return t.tri
 export default function MachineForm() {
   const { id, exerciseId, session, help } = useLocalSearchParams<{ id?: string; exerciseId?: string; session?: string; help?: string }>();
   const { s, actions, attempt } = useApp();
-  const router = useRouter();
   const machine = s.machines.find((m) => m.id === id);
   const old = id ? sel.settingsFor(s, id) : null;
   const working = id ? sel.loadPlanFor(s, id)?.load ?? null : null;
@@ -49,7 +48,7 @@ export default function MachineForm() {
         workingLoad: load, source,
       });
       if (session && sel.activeSession(s)) await actions.dispatch({ type: 'use-machine', machineId: saved, load: load ?? working, unit, ...(num(f.sets) ? { sets: num(f.sets)! } : {}), ...(num(f.reps) ? { reps: num(f.reps)! } : {}) });
-      router.back();
+      goBack();
     });
   };
   const take = (from: 'camera' | 'library') => attempt(async () => { const next = await pickPhoto(from); if (next) { if (photo && photo !== machine?.photo) deletePhotoFile(photo); setPhoto(next); } });
@@ -94,7 +93,7 @@ export default function MachineForm() {
           </View>
         </Section>
       ) : <View style={{ marginTop: space.l }}><LinkText title="Add gym, brand, notes or a photo" onPress={() => setMore(true)} /></View>}
-      {machine && !session && <Button style={{ marginTop: space.xl }} kind="quiet" title="Remove this machine" onPress={async () => { if (await confirm('Remove this machine?', 'Your past workouts on it stay in your history.', 'Remove', true) && await attempt(() => actions.archiveMachine(machine))) router.back(); }} />}
+      {machine && !session && <Button style={{ marginTop: space.xl }} kind="quiet" title="Remove this machine" onPress={async () => { if (await confirm('Remove this machine?', 'Your past workouts on it stay in your history.', 'Remove', true) && await attempt(() => actions.archiveMachine(machine))) goBack(); }} />}
     </Page>
   );
 }

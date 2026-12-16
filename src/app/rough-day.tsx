@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Page, Rise, Row, Txt } from '../components/ui';
+import { Button, Page, Rise, Row, Txt, goBack } from '../components/ui';
 import { formatDate, minutesOfDay, relativeDay } from '../domain/dates';
 import { recommend, slotForTime } from '../domain/food';
 import { FOCUS_LABEL, ROUGH_CHOICES, ROUGH_OPENING, roughReply, SUPPORT_NOTE, type RoughAction, type RoughChoice } from '../domain/roughDay';
@@ -56,7 +56,7 @@ export default function RoughDay() {
       case 'reduce-notifications': await actions.updateDay(date, { notifications: 'reduced' }); finish('One reminder at most today. Back to normal tomorrow.'); break;
       case 'pause-notifications': await actions.updateDay(date, { notifications: 'paused' }); finish('Quiet for the rest of today. Back to normal tomorrow.'); break;
       case 'another-line': setLine(line + 1); break;
-      default: router.back();
+      default: goBack();
     }
   });
   const reply = choice && roughReply(choice, { gymDay, line });

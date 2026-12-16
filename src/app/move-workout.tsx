@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
-import { Button, Page } from '../components/ui';
+import { Button, Page, goBack } from '../components/ui';
 import { formatDate } from '../domain/dates';
 import { moveOptions } from '../domain/workoutSchedule';
 import { useApp } from '../state/app';
@@ -11,7 +11,7 @@ export default function MoveWorkout() {
   const { s, actions, attempt } = useApp();
   const router = useRouter();
   const date = actions.todayKey();
-  const go = (work: () => Promise<unknown>) => attempt(async () => { await work(); router.back(); });
+  const go = (work: () => Promise<unknown>) => attempt(async () => { await work(); goBack(); });
   return (
     <Page modal title="Not today? That’s fine." subtitle="One workout doesn’t change your progress. Pick what fits.">
       <View style={{ marginTop: space.xl, gap: space.s }}>

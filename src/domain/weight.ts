@@ -59,7 +59,8 @@ export function summarizeWeight(entries: WeightEntry[], startingKg: number | nul
   return {
     current, startingKg: start, goalKg,
     changeKg: current && start !== null ? current.kg - start : null,
-    average7: averageEnding(points, today),
+    // Ends on the latest weigh-in, so it always matches the end of the chart's line.
+    average7: current ? averageEnding(points, current.date) : null,
     weekly: trend(points, today, 7),
     monthly: trend(points, today, 30),
     progress: current && start !== null && span !== 0 ? Math.min(1, Math.max(0, (start - current.kg) / span)) : null,

@@ -1,8 +1,8 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { FullnessAsk } from '../components/fullness';
-import { Button, Choices, Field, Page, Section } from '../components/ui';
+import { Button, Choices, Field, Page, Section, goBack } from '../components/ui';
 import { minutesOfDay } from '../domain/dates';
 import { slotForTime } from '../domain/food';
 import type { MealSlot } from '../domain/types';
@@ -14,7 +14,6 @@ const SLOTS: { id: MealSlot; label: string }[] = [{ id: 'breakfast', label: 'Bre
 export default function LogFood() {
   const params = useLocalSearchParams<{ slot?: MealSlot }>();
   const { s, actions, attempt } = useApp();
-  const router = useRouter();
   const [slot, setSlot] = useState<MealSlot>(() => params.slot ?? slotForTime(minutesOfDay(new Date()), sel.prefs(s)));
   const [text, setText] = useState('');
   const [logId, setLogId] = useState<string | null>(null);
@@ -24,9 +23,9 @@ export default function LogFood() {
   const log = s.mealLogs.find((l) => l.id === logId);
   const save = (e: { mealId: string | null; label: string; kind: 'planned' | 'other' | 'skipped' }) => attempt(async () => {
     const id = await actions.logMeal({ slot, ...e });
-    if (e.kind === 'skipped') router.back(); else setLogId(id);
+    if (e.kind === 'skipped') goBack(); else setLogId(id);
   });
-  if (log) return <Page modal title="Logged." subtitle={log.label} footer={<Button title="Done" onPress={() => router.back()} />}><View style={{ marginTop: space.xl }}><FullnessAsk log={log} /></View></Page>;
+  if (log) return <Page modal title="Logged." subtitle={log.label} footer={<Button title="Done" onPress={() => goBack()} />}><View style={{ marginTop: space.xl }}><FullnessAsk log={log} titled /></View></Page>;
   return (
     <Page modal title="What did you have?" subtitle="A few words is plenty. No amounts needed." footer={<>
       <Button title="Save" onPress={() => save({ mealId: null, label: text.trim() || 'Something else', kind: 'other' })} />

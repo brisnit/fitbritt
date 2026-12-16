@@ -145,7 +145,7 @@ function Lift({ state, item, date, rest, panel, setPanel }: { state: SessionStat
       </View>
     </>}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, gap: space.s }}>
           <Txt v="display" accessibilityRole="header">{ex.name}</Txt>
           <Txt color="muted">Set {Math.min(item.done.length + 1, item.sets)} of {item.sets}{machine && machine.name.toLowerCase() !== ex.name.toLowerCase() ? `, on ${machine.name}` : ''}</Txt>
         </View>

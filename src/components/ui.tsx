@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight, Minus, Plus, X, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
@@ -112,7 +112,7 @@ export function ToggleRow({ title, detail, value, onChange, last }: { title: str
   const { c } = useTheme();
   return (
     <Row title={title} detail={detail} last={last} right={
-      <Switch accessibilityLabel={title} value={value} onValueChange={(v) => { haptic('select'); onChange(v); }} trackColor={{ true: c.accent, false: c.raised }} thumbColor={value ? '#101210' : c.muted} ios_backgroundColor={c.raised} />
+      <Switch accessibilityLabel={title} value={value} onValueChange={(v) => { haptic('select'); onChange(v); }} trackColor={{ true: c.accent, false: c.raised }} thumbColor={value ? '#101210' : c.muted} ios_backgroundColor={c.raised} {...(Platform.OS === 'web' && ({ activeThumbColor: '#101210' } as object))} />
     } />
   );
 }
@@ -188,16 +188,17 @@ export const Rise = ({ children, delay = 0, style }: { children: ReactNode; dela
   <Animated.View entering={FadeInDown.duration(320).delay(delay)} style={style}>{children}</Animated.View>
 );
 
+/** Screens opened straight from a reminder have nothing behind them, so they close to Today. */
+export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
 /** A pushed page or sheet: a back or close button, a large title, scrolling content, and an optional pinned footer. */
-export function Page({ title, subtitle, children, footer, modal, right, scroll = true }: {
-  title?: string; subtitle?: string; children: ReactNode; footer?: ReactNode; modal?: boolean; right?: ReactNode; scroll?: boolean;
+export function Page({ title, subtitle, children, footer, modal, full, right, scroll = true }: {
+  title?: string; subtitle?: string; children: ReactNode; footer?: ReactNode; modal?: boolean; full?: boolean; right?: ReactNode; scroll?: boolean;
 }) {
   const { c } = useTheme();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  // iOS sheets already sit below the status bar.
-  const top = modal && Platform.OS === 'ios' ? space.m : insets.top + space.xs;
+  // iOS sheets already sit below the status bar. Full-screen ones don't.
+  const top = modal && !full && Platform.OS === 'ios' ? space.m : insets.top + space.xs;
   const content = (
     <>
       {title && <Txt v="display" accessibilityRole="header" style={{ marginTop: space.s }}>{title}</Txt>}
@@ -208,7 +209,7 @@ export function Page({ title, subtitle, children, footer, modal, right, scroll =
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: top, paddingHorizontal: GUTTER - 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <IconButton icon={modal ? X : ChevronLeft} label={modal ? 'Close' : 'Back'} onPress={back} />{right}
+        <IconButton icon={modal ? X : ChevronLeft} label={modal ? 'Close' : 'Back'} onPress={goBack} />{right}
       </View>
       {scroll
         ? <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: (footer ? space.xl : insets.bottom + space.xxxl) }}>{content}</ScrollView>

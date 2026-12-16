@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Modal, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { milestoneTitle } from '../domain/milestones';
+import { activeHold } from '../domain/safety';
 import { haptic } from '../services/haptics';
 import { useApp } from '../state/app';
 import * as sel from '../state/selectors';
@@ -14,8 +16,15 @@ export function Celebration() {
   const { c } = useTheme();
   const { s, actions, attempt } = useApp();
   const p = sel.prefs(s);
+  // iOS can't open this while a sheet is still closing over Today, so wait until Today has settled.
+  const [settled, setSettled] = useState(false);
+  useFocusEffect(useCallback(() => {
+    const t = setTimeout(() => setSettled(true), 700);
+    return () => { clearTimeout(t); setSettled(false); };
+  }, []));
   const fresh = s.milestones.filter((m) => m.achievedOn && !m.celebrated && !(p.hideWeight && m.kind.startsWith('weight')));
-  const show = fresh.length > 0;
+  // Not while exercise is paused for a symptom. It can wait until they feel well.
+  const show = settled && fresh.length > 0 && !activeHold([...s.holds]);
   useEffect(() => { if (show) haptic('success'); }, [show]);
   if (!show) return null;
   const close = () => { void attempt(() => actions.celebrate(fresh.map((m) => m.id))); };

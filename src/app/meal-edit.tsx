@@ -1,8 +1,8 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { MealArt } from '../components/mealRow';
-import { Button, Chip, Field, MultiChoices, Page, Section, Stepper, Txt, Wrap } from '../components/ui';
+import { Button, Chip, Field, MultiChoices, Page, Section, Stepper, Txt, Wrap, goBack } from '../components/ui';
 import { INGREDIENTS } from '../content/ingredients';
 import type { Meal, MealSlot, PortionKind } from '../domain/types';
 import { pickPhoto } from '../services/photos';
@@ -19,7 +19,6 @@ const FOODS = Object.entries(INGREDIENTS).filter(([id]) => !id.startsWith('out_'
 export default function MealEdit() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { s, actions, attempt } = useApp();
-  const router = useRouter();
   const old = id ? sel.mealById(s)(id) : undefined;
   const [name, setName] = useState(old?.name ?? '');
   const [slots, setSlots] = useState<MealSlot[]>(old?.slots ?? ['dinner']);
@@ -38,7 +37,7 @@ export default function MealEdit() {
   };
   const save = async () => {
     if (!name.trim()) { setError('Give your meal a name.'); return; }
-    if (await attempt(() => actions.saveCustomMeal({ ...meal, id }))) router.back();
+    if (await attempt(() => actions.saveCustomMeal({ ...meal, id }))) goBack();
   };
   const q = search.trim().toLowerCase();
   return (

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
-import { Button, Empty, Page, Row, Txt } from '../components/ui';
+import { Button, Empty, Page, Row, Txt, goBack } from '../components/ui';
 import { formatDate } from '../domain/dates';
 import { confirm, useApp } from '../state/app';
 import * as sel from '../state/selectors';
@@ -23,7 +23,7 @@ export default function History() {
           {!results.length && <Txt color="muted">You showed up. That’s the whole entry.</Txt>}
           {session.stopReason && <Txt color="muted" style={{ marginTop: space.m }}>Stopped because of {session.stopReason.toLowerCase()}.</Txt>}
         </View>
-        <Button style={{ marginTop: space.xl }} kind="quiet" title="Delete this entry" onPress={async () => { if (await confirm('Delete this entry?', 'It will be removed from your history.', 'Delete', true) && await attempt(() => actions.deleteSession(session.id))) router.back(); }} />
+        <Button style={{ marginTop: space.xl }} kind="quiet" title="Delete this entry" onPress={async () => { if (await confirm('Delete this entry?', 'It will be removed from your history.', 'Delete', true) && await attempt(() => actions.deleteSession(session.id))) goBack(); }} />
       </Page>
     );
   }

@@ -1,5 +1,5 @@
 import { useRouter, useScrollToTop } from 'expo-router';
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../state/app';
@@ -19,16 +19,17 @@ export function Avatar() {
   );
 }
 
-/** Shell for the five main tabs. `pinned` stays reachable above the tab bar. */
-export function TabScreen({ title, children, pinned }: { title?: string; children: ReactNode; pinned?: ReactNode }) {
+/** Shell for the five main tabs. `pinned` stays reachable above the tab bar. A new `topKey` scrolls back to the top. */
+export function TabScreen({ title, children, pinned, topKey }: { title?: string; children: ReactNode; pinned?: ReactNode; topKey?: string }) {
   const { c } = useTheme();
   const { demo } = useApp();
   const insets = useSafeAreaInsets();
   const ref = useRef<ScrollViewInstance>(null);
   useScrollToTop(ref);
+  useEffect(() => { if (topKey) ref.current?.scrollTo({ y: 0, animated: true }); }, [topKey]);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <ScrollView ref={ref} contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: space.xxxl }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={ref} contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: space.xxxl }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 60 }}>
           {title ? <Txt v="display" accessibilityRole="header">{title}</Txt> : <Wordmark height={20} />}
           <Avatar />

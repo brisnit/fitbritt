@@ -22,13 +22,13 @@ const BACK: Shape[] = [
 ];
 
 function Figure({ shapes, primary, secondary }: { shapes: Shape[]; primary: Muscle[]; secondary: Muscle[] }) {
-  const { c } = useTheme();
+  const { c, mode } = useTheme();
   const half = (
     <>
       {Object.values(HALF).map((d, i) => <Path key={i} d={d} fill={c.raised} stroke={c.raised} strokeWidth={2} strokeLinejoin="round" />)}
       {shapes.map(([m, d]) => {
         const on = primary.includes(m) ? 1 : secondary.includes(m) ? 0.4 : 0;
-        return on > 0 && <Path key={m} d={d} fill={c.accent} stroke={c.bg} strokeWidth={1} opacity={on} strokeLinejoin="round" />;
+        return on > 0 && <Path key={m} d={d} fill={mode === 'dark' ? c.accent : c.accentText} stroke={c.bg} strokeWidth={1} opacity={on} strokeLinejoin="round" />;
       })}
     </>
   );

@@ -1,8 +1,8 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Minus, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, TextInput, View } from 'react-native';
-import { Button, IconButton, Page, Stepper, Txt } from '../components/ui';
+import { Button, IconButton, Page, Stepper, Txt, goBack } from '../components/ui';
 import { addDays, relativeDay } from '../domain/dates';
 import { formatNumber, fromDisplayWeight, parseWeight, toDisplayWeight, weightUnit } from '../domain/units';
 import { confirm, useApp } from '../state/app';
@@ -13,7 +13,6 @@ export default function LogWeight() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { c } = useTheme();
   const { s, actions, attempt } = useApp();
-  const router = useRouter();
   const today = actions.todayKey();
   const { units } = sel.prefs(s);
   const editing = s.weights.find((w) => w.id === id);
@@ -26,13 +25,13 @@ export default function LogWeight() {
     const r = parseWeight(text, units);
     if ('error' in r) { setError(r.error); return; }
     const unchanged = editing && text === formatNumber(toDisplayWeight(editing.kg, units));
-    if (await attempt(() => actions.saveWeight({ id: editing?.id, date, kg: unchanged ? editing.kg : fromDisplayWeight(Number(text.replace(',', '.')), units) }))) router.back();
+    if (await attempt(() => actions.saveWeight({ id: editing?.id, date, kg: unchanged ? editing.kg : fromDisplayWeight(Number(text.replace(',', '.')), units) }))) goBack();
   };
   return (
     <Page modal title={editing ? 'Edit weigh-in' : 'Log your weight'} subtitle="One data point. The trend is what matters." footer={
       <>
         <Button title="Save" onPress={save} />
-        {editing && <Button kind="quiet" title="Delete this weigh-in" onPress={async () => { if (await confirm('Delete this weigh-in?', 'It will be removed from your history.', 'Delete', true) && await attempt(() => actions.deleteWeight(editing.id))) router.back(); }} />}
+        {editing && <Button kind="quiet" title="Delete this weigh-in" onPress={async () => { if (await confirm('Delete this weigh-in?', 'It will be removed from your history.', 'Delete', true) && await attempt(() => actions.deleteWeight(editing.id))) goBack(); }} />}
       </>
     }>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xxl }}>

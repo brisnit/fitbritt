@@ -3,6 +3,7 @@ import { Alert, AppState, Platform } from 'react-native';
 import type { Snapshot, Store } from '../data/store';
 import { seedDemo } from '../data/demo';
 import { deleteKey, deleteStore, isDemo, openStore, setDemoFlag } from '../services/database';
+import { clearExports } from '../services/files';
 import { setHaptics } from '../services/haptics';
 import { setupNotifications, syncNotifications } from '../services/notifications';
 import { deleteAllPhotos } from '../services/photos';
@@ -42,6 +43,7 @@ export function confirm(title: string, message: string, action: string, destruct
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 async function open(demo: boolean): Promise<Ready> {
+  clearExports();
   const store = await openStore(demo);
   const actions = createActions(store);
   await actions.ensureDefaults();

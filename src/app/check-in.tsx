@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, Choices, Field, Page, Section } from '../components/ui';
+import { Button, Choices, Field, Page, Section, goBack } from '../components/ui';
 import type { CheckInKind, MoodLevel } from '../domain/types';
 import { useApp } from '../state/app';
 import { space } from '../theme';
@@ -22,7 +22,7 @@ export default function CheckIn() {
   const [note, setNote] = useState('');
   const save = async () => {
     if (!(await attempt(() => actions.checkIn(kind, mood, note.trim())))) return;
-    if (mood === 'rough' && kind !== 'evening') router.replace('/rough-day'); else router.back();
+    if (mood === 'rough' && kind !== 'evening') router.replace('/rough-day'); else goBack();
   };
   return (
     <Page modal title={COPY[kind].title} subtitle={COPY[kind].sub} footer={<Button title="Done" onPress={save} />}>

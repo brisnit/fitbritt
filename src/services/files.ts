@@ -11,6 +11,12 @@ const photoNames = (s: Snapshot) => [
   ...s.photos.map((p) => p.file), ...s.machines.map((m) => m.photo), ...s.meals.map((m) => m.data.photo),
 ].filter((n): n is string => !!n);
 
+/** Backups aren't encrypted, so no copy stays behind in the app's cache. */
+export function clearExports(): void {
+  if (Platform.OS === 'web') return;
+  for (const f of Paths.cache.list()) if (f instanceof File && f.name.startsWith('fitbritt-backup-')) f.delete();
+}
+
 export async function exportBackup(s: Snapshot, includePhotos: boolean): Promise<void> {
   const json = JSON.stringify(createBackup(s, includePhotos ? await readPhotos(photoNames(s)) : {}));
   const name = `fitbritt-backup-${toKey(new Date())}.json`;
@@ -21,14 +27,15 @@ export async function exportBackup(s: Snapshot, includePhotos: boolean): Promise
     link.click();
     return;
   }
+  clearExports();
   const file = new File(Paths.cache, name);
-  if (file.exists) file.delete();
   file.create();
   file.write(json);
   try {
     await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Save your FitBritt backup' });
   } finally {
-    if (file.exists) file.delete(); // Don't leave an unencrypted copy behind.
+    // Android can return while the other app is still reading, so there the copy goes at the next launch.
+    if (Platform.OS === 'ios') clearExports();
   }
 }
 
