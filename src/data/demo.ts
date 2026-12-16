@@ -12,7 +12,7 @@ export async function seedDemo(store: Store, now: Date): Promise<void> {
   const at = (date: string, hour: number) => `${date}T${String(hour).padStart(2, '0')}:00:00.000Z`;
   await actions.completeOnboarding({
     profile: { firstName: 'Alex', age: 38, heightCm: 180, startingKg: lbToKg(318), goalKg: lbToKg(240) },
-    prefs: { foodLikes: ['chicken', 'taco'], gymName: 'Demo gym' }, health: { clearance: 'cleared', progressionApproved: true }, currentKg: null, milestoneKg: [lbToKg(300)],
+    prefs: { foodLikes: ['chicken', 'taco'], gymName: 'Demo gym' }, health: { clearance: 'cleared', progressionApproved: true }, currentKg: null, firstTargetKg: lbToKg(300),
   });
   const machines: [string, string, number, number, string][] = [
     ['chest-press', 'Chest press', 40, 10, '4'], ['seated-row', 'Seated row', 50, 10, '3'], ['lat-pulldown', 'Lat pulldown', 60, 10, '5'],

@@ -57,12 +57,12 @@ it('1. first-time onboarding starts empty and personal', async () => {
   expect([a.s.weights, a.s.sessions, a.s.mealLogs, a.s.machines].map((x) => x.length)).toEqual([0, 0, 0, 0]);
   await a.actions.completeOnboarding({
     profile: { firstName: 'Sam', age: 40, heightCm: 183, goalKg: lbToKg(300) }, prefs: { workoutDays: [2, 4, 6] }, health: { joints: ['knee'] },
-    currentKg: lbToKg(432.4), milestoneKg: [lbToKg(400)],
+    currentKg: lbToKg(432.4), firstTargetKg: lbToKg(400),
   });
   expect(sel.profile(a.s)).toMatchObject({ firstName: 'Sam', startingKg: lbToKg(432.4) });
   expect(sel.weight(a.s, '2026-01-05').current?.kg).toBeCloseTo(lbToKg(432.4));
   expect(sel.currentAge(a.s, '2027-02-01')).toBe(41);
-  expect(sel.nextGoal(a.s, '2026-01-05')?.milestone.title).toBe('First 5 lb');
+  expect(sel.nextGoal(a.s, '2026-01-05')?.targetKg).toBeCloseTo(lbToKg(400));
 });
 
 it('2–4. completes a workout, records a machine, and finds the same weight next week', async () => {
@@ -193,7 +193,7 @@ it('9. welcomes someone back after days away', async () => {
 
 it('10. logs, edits and reviews weight', async () => {
   const a = await setup('2026-01-05T08:00:00');
-  await a.actions.completeOnboarding({ profile: { firstName: 'Sam' }, prefs: {}, health: {}, currentKg: lbToKg(420), milestoneKg: [] });
+  await a.actions.completeOnboarding({ profile: { firstName: 'Sam' }, prefs: {}, health: {}, currentKg: lbToKg(420), firstTargetKg: null });
   a.at('2026-01-19T08:00:00');
   await a.actions.saveWeight({ kg: lbToKg(414.8) });
   expect(a.s.milestones.find((m) => m.id === 'loss-5')?.achievedOn).toBe('2026-01-19');

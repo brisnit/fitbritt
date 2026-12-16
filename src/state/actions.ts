@@ -3,7 +3,7 @@ import { newId, type Repos, type Store } from '../data/store';
 import { selectCoach } from '../domain/coach';
 import { addDays, toKey, weekDays, weekStart, weekday, type DateKey } from '../domain/dates';
 import { groceryNeeds, mergeGroceries, planWeek, recommend } from '../domain/food';
-import { BUILT_IN_MILESTONES, newlyAchieved } from '../domain/milestones';
+import { BUILT_IN_MILESTONES, FIRST_TARGET_ID, newlyAchieved } from '../domain/milestones';
 import { snoozeUntil } from '../domain/notifications';
 import { latestWorking } from '../domain/progression';
 import { reviewLines, shouldSimplify } from '../domain/review';
@@ -101,7 +101,7 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
     updateHealth: (p: Partial<HealthRestrictions>) => store.write((r) => r.health.put({ ...sel.health(s()), ...p, id: 'me' })),
     updateNotificationPrefs: (p: Partial<NotificationPreferences>) => store.write((r) => r.notificationPrefs.put({ ...sel.notificationPrefs(s()), ...p, id: 'me' })),
 
-    async completeOnboarding(input: { profile: Partial<UserProfile>; prefs: Partial<UserPreferences>; health: Partial<HealthRestrictions>; currentKg: number | null; milestoneKg: number[] }) {
+    async completeOnboarding(input: { profile: Partial<UserProfile>; prefs: Partial<UserPreferences>; health: Partial<HealthRestrictions>; currentKg: number | null; firstTargetKg: number | null }) {
       if (input.currentKg !== null) validWeight(input.currentKg);
       await store.write(async (r) => {
         const startingKg = input.profile.startingKg ?? input.currentKg;
@@ -109,7 +109,7 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
         await r.preferences.put({ ...sel.prefs(s()), ...input.prefs, id: 'me' });
         await r.health.put({ ...sel.health(s()), ...input.health, id: 'me' });
         if (input.currentKg !== null) await r.weights.put({ id: newId('w'), date: todayKey(), loggedAt: iso(), kg: input.currentKg, note: '' });
-        for (const kg of input.milestoneKg) await r.milestones.put({ id: newId('m'), kind: 'weight-target', title: '', targetKg: kg, achievedOn: null, celebrated: false, userDefined: true });
+        if (input.firstTargetKg !== null) await r.milestones.put({ id: FIRST_TARGET_ID, kind: 'weight-target', title: '', targetKg: input.firstTargetKg, achievedOn: null, celebrated: false, userDefined: true });
       });
     },
 

@@ -1,9 +1,11 @@
 import { addDays, daysBetween, weekStart, type DateKey } from './dates';
-import { formatWeight, lbToKg } from './units';
+import { formatNumber, formatWeight, fromDisplayWeight, lbToKg, MIN_KG, round1, toDisplayWeight } from './units';
 import { dailyPoints } from './weight';
 import type { DayState, Milestone, Units, WeightEntry, WorkoutSession } from './types';
 import { countsAsVisit } from './workoutSchedule';
 
+/** The one chosen during setup. Its fixed id keeps it in focus until it's reached. */
+export const FIRST_TARGET_ID = 'first-target';
 
 const base = (id: string, kind: Milestone['kind'], title: string, targetKg: number | null = null): Milestone =>
   ({ id, kind, title, targetKg, achievedOn: null, celebrated: false, userDefined: false });
@@ -57,7 +59,8 @@ export function newlyAchieved(milestones: readonly Milestone[], f: MilestoneFact
         return f.startingKg === null ? null : points.find((p) => f.startingKg! - p.kg >= m.targetKg! - 0.02)?.date ?? null;
       case 'weight-target': {
         if (f.startingKg === null || m.targetKg === null) return null;
-        const down = m.targetKg <= f.startingKg;
+        // The first target is always a loss, even when today's weight is above the starting one.
+        const down = m.id === FIRST_TARGET_ID || m.targetKg <= f.startingKg;
         return points.find((p) => (down ? p.kg <= m.targetKg! + 0.02 : p.kg >= m.targetKg! - 0.02))?.date ?? null;
       }
       case 'personal': return null;
@@ -66,8 +69,39 @@ export function newlyAchieved(milestones: readonly Milestone[], f: MilestoneFact
   return milestones.filter((m) => !m.achievedOn).map((m) => ({ ...m, achievedOn: achievedOn(m) })).filter((m) => m.achievedOn);
 }
 
+/** Amounts to lose, in the person's own unit. The metric set is close in size, but in whole kilos. */
+export const LOSS_PRESETS: Record<Units, readonly number[]> = { imperial: [5, 10, 15, 20, 25], metric: [2, 5, 7, 10, 12] };
+export type LossChoice = number | 'custom' | null;
+
+export type LossPlan =
+  | { status: 'none' }
+  | { status: 'needs-weight' }
+  | { status: 'invalid'; message: string }
+  | { status: 'ready'; amount: number; target: number; targetKg: number; towardGoal: boolean };
+
+/**
+ * Turns "how much first?" into a weight to reach. An amount to lose has its own rules, separate from a body weight,
+ * so 20 is fine here. Amount and target are in the person's unit. The target is also given in kilograms, for storage.
+ */
+export function planLoss(choice: LossChoice, custom: string, currentKg: number | null, goalKg: number | null, u: Units, unit: string): LossPlan {
+  if (choice === null) return { status: 'none' };
+  const amount = choice === 'custom' ? Number(custom.replace(',', '.').trim() || NaN) : choice;
+  if (!Number.isFinite(amount) || amount < 1) return { status: 'invalid', message: 'Enter how much you’d like to lose, like 20.' };
+  if (currentKg === null) return { status: 'needs-weight' };
+  const current = toDisplayWeight(currentKg, u);
+  // More than half is almost always a target weight typed by mistake.
+  if (amount > current / 2 || fromDisplayWeight(current - amount, u) < MIN_KG) return { status: 'invalid', message: 'Enter how much to lose, not the weight you want to reach.' };
+  const target = round1(current - amount);
+  const goal = goalKg === null ? null : toDisplayWeight(goalKg, u);
+  const losing = goal === null || goal < current;
+  if (goal !== null && losing && target < goal) {
+    return { status: 'invalid', message: `That goes past your long-term goal of ${formatNumber(goal)} ${unit}. Choose ${formatNumber(round1(current - goal))} ${unit} or less.` };
+  }
+  return { status: 'ready', amount, target, targetKg: fromDisplayWeight(target, u), towardGoal: losing };
+}
+
 export interface NextGoal { milestone: Milestone; remainingKg: number; targetKg: number }
-/** The nearest weight milestone still ahead, so the focus is never only the far-off goal. */
+/** The first milestone chosen in setup, then the nearest weight milestone still ahead, so the focus is never only the far-off goal. */
 export function nextWeightGoal(milestones: readonly Milestone[], startingKg: number | null, currentKg: number | null): NextGoal | null {
   if (startingKg === null || currentKg === null) return null;
   return milestones
@@ -75,7 +109,7 @@ export function nextWeightGoal(milestones: readonly Milestone[], startingKg: num
     .map((m) => ({ milestone: m, targetKg: m.kind === 'weight-loss' ? startingKg - m.targetKg! : m.targetKg! }))
     .map((g) => ({ ...g, remainingKg: currentKg - g.targetKg }))
     .filter((g) => g.remainingKg > 0)
-    .sort((a, b) => a.remainingKg - b.remainingKg)[0] ?? null;
+    .sort((a, b) => Number(b.milestone.id === FIRST_TARGET_ID) - Number(a.milestone.id === FIRST_TARGET_ID) || a.remainingKg - b.remainingKg)[0] ?? null;
 }
 
 export const milestoneTitle = (m: Milestone, u: Units): string =>

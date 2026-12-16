@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight, Minus, Plus, X, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
+import { use, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type TextProps, type ViewInstance, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatTime } from '../domain/dates';
 import { haptic } from '../services/haptics';
 import { GUTTER, radius, space, TOUCH, type, useTheme, type Colors, type Variant } from '../theme';
+import { FormContext, FormScroll } from './formScroll';
 
 export function Txt({ v = 'body', color = 'text', center, style, ...rest }: TextProps & { v?: Variant; color?: keyof Colors; center?: boolean }) {
   const { c } = useTheme();
@@ -60,7 +61,7 @@ export function Chip({ label, selected, onPress, multi }: { label: string; selec
   const { c } = useTheme();
   return (
     <Press onPress={onPress} label={label} selected={selected} role={multi ? 'checkbox' : 'radio'} feel="select"
-      style={{ minHeight: 46, paddingHorizontal: space.l, paddingVertical: space.m - 2, borderRadius: radius.m, justifyContent: 'center', backgroundColor: selected ? c.accent : c.raised }}>
+      style={{ minHeight: 46, paddingHorizontal: space.l, paddingVertical: space.m - 2, borderRadius: radius.m, justifyContent: 'center', alignItems: 'center', backgroundColor: selected ? c.accent : c.raised }}>
       <Txt v="small" color={selected ? 'onAccent' : 'text'}>{label}</Txt>
     </Press>
   );
@@ -117,13 +118,17 @@ export function ToggleRow({ title, detail, value, onChange, last }: { title: str
   );
 }
 
-export function Field({ label, error, suffix, hint, style, ...input }: TextInputProps & { label: string; error?: string | null; suffix?: string; hint?: string }) {
+export function Field({ label, error, suffix, hint, style, onFocus, onBlur, ...input }: TextInputProps & { label: string; error?: string | null; suffix?: string; hint?: string }) {
   const { c } = useTheme();
+  const box = useRef<ViewInstance>(null);
+  const form = use(FormContext);
+  useEffect(() => { if (error) form?.showError(box.current); }, [error, form]);
   return (
-    <View style={{ gap: space.s }}>
+    <View ref={box} style={{ gap: space.s }}>
       <Txt v="small" color="muted">{label}</Txt>
       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderRadius: radius.m, borderWidth: 1.5, borderColor: error ? c.warm : c.line, paddingHorizontal: space.l }}>
         <TextInput accessibilityLabel={label} placeholderTextColor={c.muted} selectionColor={c.accentText} maxFontSizeMultiplier={1.6}
+          onFocus={(e) => { form?.focus(box.current); onFocus?.(e); }} onBlur={(e) => { form?.blur(box.current); onBlur?.(e); }}
           {...input} style={[{ flex: 1, minWidth: 0, minHeight: TOUCH, color: c.text, fontFamily: type.strong.fontFamily, fontSize: 18, paddingVertical: space.m }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), input.multiline && { minHeight: 96, textAlignVertical: 'top' }, style]} />
         {!!suffix && <Txt color="muted">{suffix}</Txt>}
       </View>
@@ -207,15 +212,14 @@ export function Page({ title, subtitle, children, footer, modal, full, right, sc
     </>
   );
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: top, paddingHorizontal: GUTTER - 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <IconButton icon={modal ? X : ChevronLeft} label={modal ? 'Close' : 'Back'} onPress={goBack} />{right}
       </View>
       {scroll
-        ? <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: (footer ? space.xl : insets.bottom + space.xxxl) }}>{content}</ScrollView>
-        : <View style={{ flex: 1, paddingHorizontal: GUTTER }}>{content}</View>}
-      {footer && <View style={{ paddingHorizontal: GUTTER, paddingTop: space.m, paddingBottom: Math.max(insets.bottom, space.l), gap: space.s, backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.line }}>{footer}</View>}
-    </KeyboardAvoidingView>
+        ? <FormScroll footer={footer} footerStyle={{ borderTopWidth: 1, borderTopColor: c.line }} contentStyle={{ paddingHorizontal: GUTTER, paddingBottom: (footer ? space.xl : insets.bottom + space.xxxl) }}>{content}</FormScroll>
+        : <><View style={{ flex: 1, paddingHorizontal: GUTTER }}>{content}</View>{footer && <View style={{ paddingHorizontal: GUTTER, paddingTop: space.m, paddingBottom: Math.max(insets.bottom, space.l), gap: space.s }}>{footer}</View>}</>}
+    </View>
   );
 }
 export const Empty = ({ title, body, action }: { title: string; body: string; action?: ReactNode }) => (

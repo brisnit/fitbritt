@@ -86,6 +86,9 @@ Use **Profile > Test reminders**. Tests use the same iOS schedule and buttons as
 
 **Comfort**
 - [ ] The keyboard never covers the field you're typing in
+- [ ] In setup, on the weight step: 420 and "20 lbs" give a first milestone of 400 lbs
+- [ ] Still there: choose Custom and type an amount. The field, the answer and Continue all stay above the keyboard
+- [ ] Leave a mistake near the top of a setup step, scroll down and tap Continue. It scrolls back to the mistake
 - [ ] The largest text size you'd use still fits
 - [ ] VoiceOver can get through a workout
 - [ ] Light and dark both look right
