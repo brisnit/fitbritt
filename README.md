@@ -64,6 +64,17 @@ If signing fails, run `npx expo prebuild --platform ios`, open the project in `i
 npx eas-cli@latest build --platform android --profile preview   # gives you an APK
 ```
 
+### Web, on Vercel
+
+`vercel.json` has the build, routing and headers the browser database needs. In Vercel, choose **Add New > Project**, import this repository and deploy. Each push to `main` then redeploys.
+
+The web version is good for demos and quick looks, not as your main copy:
+
+- Data stays in that one browser, unencrypted. It doesn't sync with your phone, and the browser may clear it. Export backups.
+- There are no reminders or haptics, and photos may not survive a reload.
+- Anyone with the link can open the app, but they get their own empty copy and can't see your data.
+- Use one tab at a time. A second tab can't open the database.
+
 ### Build profiles
 
 | Profile | Use |
