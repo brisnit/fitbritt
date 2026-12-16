@@ -94,8 +94,12 @@ export function reduce(s: SessionState, e: SessionEvent): SessionState {
         machineId: e.machineId, load: e.load, unit: e.unit, confirmedLoad: e.load,
         sets: Math.max(e.sets ?? item.sets, item.done.length + 1), reps: e.reps ?? item.reps,
       });
-    case 'swap':
-      return { ...s, items: s.items.map((it, i) => (i === s.index ? e.item : it)), phase: 'lift', restEndsAt: null };
+    case 'swap': {
+      // Sets already done stay on the record; the new exercise slots in right after them.
+      const before = item.done.length ? [{ ...item, status: 'done' as const }] : [];
+      const items = [...s.items.slice(0, s.index), ...before, e.item, ...s.items.slice(s.index + 1)];
+      return { ...s, items, index: s.index + before.length, phase: 'lift', restEndsAt: null };
+    }
     case 'skip':
       return advance({ ...replace(s, { status: item.done.length ? 'done' : 'skipped' }), restEndsAt: null });
     case 'finish-early':

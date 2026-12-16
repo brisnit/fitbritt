@@ -1,0 +1,394 @@
+import { DEFAULT_HEALTH, DEFAULT_NOTIFICATIONS, DEFAULT_PREFERENCES, DEFAULT_PROFILE, DEFAULT_TEMPLATES, emptyDay } from '../data/defaults';
+import { newId, type Repos, type Store } from '../data/store';
+import { selectCoach } from '../domain/coach';
+import { addDays, toKey, weekDays, weekStart, weekday, type DateKey } from '../domain/dates';
+import { groceryNeeds, mergeGroceries, planWeek, recommend } from '../domain/food';
+import { BUILT_IN_MILESTONES, newlyAchieved } from '../domain/milestones';
+import { snoozeUntil } from '../domain/notifications';
+import { latestWorking } from '../domain/progression';
+import { reviewLines, shouldSimplify } from '../domain/review';
+import { reduce, sessionOutcome, createSession, trimForShort, type SessionEvent, type SessionItem, type SessionState } from '../domain/session';
+import type {
+  CheckInKind, DayState, Fullness, GroceryItem, GymMachine, HealthRestrictions, MachineSettings, Meal, MealLogKind, MealSlot, Milestone, MoodLevel,
+  NotificationPreferences, NotificationRecord, Section, UserPreferences, UserProfile, WeekFeeling, WeightSource, WorkoutSession, WorkoutTemplate,
+} from '../domain/types';
+import { MAX_KG, MIN_KG } from '../domain/units';
+import * as sel from './selectors';
+
+type Clock = () => Date;
+export type Actions = ReturnType<typeof createActions>;
+export interface MachineInput { machine: Omit<GymMachine, 'id' | 'createdAt' | 'archived'> & { id?: string }; settings: Omit<MachineSettings, 'machineId'>; workingLoad: number | null; source: WeightSource }
+
+/** Everything a person can do. Screens call these; no screen touches the database directly. */
+export function createActions(store: Store, clock: Clock = () => new Date()) {
+  const s = () => store.snapshot;
+  const iso = () => clock().toISOString();
+  const todayKey = () => toKey(clock());
+
+  async function syncMilestones(): Promise<void> {
+    const snap = s();
+    const earned = newlyAchieved(snap.milestones, {
+      today: todayKey(), startingKg: sel.profile(snap).startingKg, weights: snap.weights, sessions: snap.sessions,
+      weeklyTarget: sel.prefs(snap).workoutDays.length, activeDates: sel.allActiveDates(snap), days: snap.days,
+    });
+    if (earned.length) await store.write(async (r) => { for (const m of earned) await r.milestones.put(m); });
+  }
+
+  const patchDay = async (r: Repos, date: DateKey, patch: Partial<DayState>) =>
+    r.days.put({ ...((await r.days.get(date)) ?? emptyDay(date)), ...patch, date });
+
+  const validWeight = (kg: number) => {
+    if (!Number.isFinite(kg) || kg < MIN_KG || kg > MAX_KG) throw new Error('That weight is outside the range FitBritt can record.');
+  };
+
+  // ── Workout session plumbing ───────────────────────────────────────────
+  async function saveResult(r: Repos, session: WorkoutSession, item: SessionItem) {
+    if (item.status === 'pending' && !item.done.length) return;
+    await r.results.put({
+      id: `${session.id}:${item.exerciseId}`, sessionId: session.id, exerciseId: item.exerciseId, machineId: item.machineId, date: session.date,
+      plannedSets: item.sets, completedSets: item.done.length, load: item.done.at(-1)?.load ?? item.load, unit: item.unit, feel: item.feel,
+      skipped: item.done.length === 0,
+    });
+  }
+
+  async function confirmWorking(r: Repos, machineId: string, load: number, unit: 'lb' | 'kg', source: WeightSource) {
+    const last = latestWorking(await r.workingWeights.all({ where: { machineId } }), machineId);
+    if (last?.load === load && last.unit === unit) return;
+    await r.workingWeights.put({ id: newId('ww'), machineId, load, unit, source, confirmedAt: iso() });
+  }
+
+  const current = (): { session: WorkoutSession; state: SessionState } => {
+    const session = sel.activeSession(s());
+    const state = sel.sessionState(session);
+    if (!session || !state) throw new Error('There’s no workout in progress.');
+    return { session, state };
+  };
+
+  async function endSession(status: 'finish' | 'stopped', stopReason: string | null, saunaMinutes: number | null) {
+    const { session, state } = current();
+    const now = clock().getTime();
+    // If the app was left open long after the last set, don't count the idle time.
+    const lastSet = Math.max(state.startedAt, ...state.items.flatMap((i) => i.done.map((d) => d.at)));
+    const end = Math.min(now, lastSet + 20 * 60_000);
+    await store.write(async (r) => {
+      await r.sessions.put({
+        ...session, status: status === 'stopped' ? 'stopped' : sessionOutcome(state), endedAt: new Date(end).toISOString(),
+        minutes: Math.max(1, Math.round((end - state.startedAt) / 60_000)), stopReason, saunaMinutes, state: null,
+      });
+      for (const item of state.items) await saveResult(r, session, item);
+    });
+  }
+
+  const actions = {
+    /** Safe to call at every launch. Fills in anything missing and never overwrites. */
+    async ensureDefaults() {
+      await store.write(async (r) => {
+        if (!(await r.profile.get('me'))) await r.profile.put({ ...DEFAULT_PROFILE, id: 'me' });
+        if (!(await r.preferences.get('me'))) await r.preferences.put({ ...DEFAULT_PREFERENCES, id: 'me' });
+        if (!(await r.health.get('me'))) await r.health.put({ ...DEFAULT_HEALTH, id: 'me' });
+        if (!(await r.notificationPrefs.get('me'))) await r.notificationPrefs.put({ ...DEFAULT_NOTIFICATIONS, id: 'me' });
+        if (!(await r.templates.first())) for (const t of DEFAULT_TEMPLATES) await r.templates.put(t);
+        for (const m of BUILT_IN_MILESTONES) if (!(await r.milestones.get(m.id))) await r.milestones.put(m);
+      });
+    },
+
+    // ── Profile ──────────────────────────────────────────────────────────
+    updateProfile: (p: Partial<UserProfile>) => store.write(async (r) => {
+      await r.profile.put({ ...sel.profile(s()), ...p, ...(p.age !== undefined ? { ageRecordedOn: todayKey() } : {}), id: 'me' });
+    }),
+    updatePrefs: (p: Partial<UserPreferences>) => store.write((r) => r.preferences.put({ ...sel.prefs(s()), ...p, id: 'me' })),
+    updateHealth: (p: Partial<HealthRestrictions>) => store.write((r) => r.health.put({ ...sel.health(s()), ...p, id: 'me' })),
+    updateNotificationPrefs: (p: Partial<NotificationPreferences>) => store.write((r) => r.notificationPrefs.put({ ...sel.notificationPrefs(s()), ...p, id: 'me' })),
+
+    async completeOnboarding(input: { profile: Partial<UserProfile>; prefs: Partial<UserPreferences>; health: Partial<HealthRestrictions>; currentKg: number | null; milestoneKg: number[] }) {
+      if (input.currentKg !== null) validWeight(input.currentKg);
+      await store.write(async (r) => {
+        const startingKg = input.profile.startingKg ?? input.currentKg;
+        await r.profile.put({ ...sel.profile(s()), ...input.profile, startingKg, ageRecordedOn: todayKey(), onboardedAt: iso(), id: 'me' });
+        await r.preferences.put({ ...sel.prefs(s()), ...input.prefs, id: 'me' });
+        await r.health.put({ ...sel.health(s()), ...input.health, id: 'me' });
+        if (input.currentKg !== null) await r.weights.put({ id: newId('w'), date: todayKey(), loggedAt: iso(), kg: input.currentKg, note: '' });
+        for (const kg of input.milestoneKg) await r.milestones.put({ id: newId('m'), kind: 'weight-target', title: '', targetKg: kg, achievedOn: null, celebrated: false, userDefined: true });
+      });
+    },
+
+    // ── Body ─────────────────────────────────────────────────────────────
+    async saveWeight(e: { id?: string; date?: DateKey; kg: number; note?: string }) {
+      validWeight(e.kg);
+      const date = e.date ?? todayKey();
+      if (date > todayKey()) throw new Error('That date hasn’t happened yet.');
+      await store.write(async (r) => {
+        const old = e.id ? await r.weights.get(e.id) : null;
+        await r.weights.put({ id: old?.id ?? newId('w'), date, loggedAt: old?.loggedAt ?? iso(), kg: e.kg, note: e.note ?? old?.note ?? '' });
+      });
+      await syncMilestones();
+    },
+    deleteWeight: (id: string) => store.write((r) => r.weights.remove(id)),
+    addMeasurement: (site: string, cm: number) => store.write((r) => r.measurements.put({ id: newId('b'), date: todayKey(), site, cm })),
+    deleteMeasurement: (id: string) => store.write((r) => r.measurements.remove(id)),
+    addPhoto: (file: string, note = '') => store.write((r) => r.photos.put({ id: newId('p'), date: todayKey(), file, note })),
+    deletePhoto: (id: string) => store.write((r) => r.photos.remove(id)),
+    async addMilestone(title: string, targetKg: number | null) {
+      await store.write((r) => r.milestones.put({
+        id: newId('m'), kind: targetKg === null ? 'personal' : 'weight-target', title: title.trim(), targetKg, achievedOn: null, celebrated: false, userDefined: true,
+      }));
+      await syncMilestones();
+    },
+    /** Personal milestones are marked by hand. */
+    completeMilestone: (m: Milestone) => store.write((r) => r.milestones.put({ ...m, achievedOn: todayKey() })),
+    deleteMilestone: (id: string) => store.write((r) => r.milestones.remove(id)),
+    celebrate: (ids: string[]) => store.write(async (r) => {
+      for (const id of ids) { const m = await r.milestones.get(id); if (m) await r.milestones.put({ ...m, celebrated: true }); }
+    }),
+
+    // ── Food ─────────────────────────────────────────────────────────────
+    async logMeal(e: { date?: DateKey; slot: MealSlot; mealId: string | null; label: string; kind?: MealLogKind }) {
+      const date = e.date ?? todayKey();
+      const id = await store.write(async (r) => {
+        // One check-in per main meal. Snacks and sweets can happen as often as they happen.
+        const single = e.slot !== 'snack' && e.slot !== 'sweet';
+        const old = single || e.kind === 'skipped' ? await r.mealLogs.first({ where: { date, slot: e.slot } }) : null;
+        const row = { id: old?.id ?? newId('l'), date, slot: e.slot, mealId: e.mealId, label: e.label.trim() || 'Something else', kind: e.kind ?? 'planned', fullness: null, loggedAt: iso() } as const;
+        await r.mealLogs.put(row);
+        return row.id;
+      });
+      await syncMilestones();
+      return id;
+    },
+    setFullness: (id: string, fullness: Fullness) => store.write(async (r) => {
+      const log = await r.mealLogs.get(id);
+      if (log) await r.mealLogs.put({ ...log, fullness });
+    }),
+    deleteMealLog: (id: string) => store.write((r) => r.mealLogs.remove(id)),
+    setPlan: (date: DateKey, slot: MealSlot, mealId: string | null) => store.write(async (r) => {
+      const old = await r.plans.first({ where: { date, slot } });
+      if (mealId === null) { if (old) await r.plans.remove(old.id); return; }
+      await r.plans.put({ id: old?.id ?? newId('mp'), date, slot, mealId });
+    }),
+    /** "Show me another option": replaces the planned meal and remembers it wasn't the one. */
+    async swapMeal(date: DateKey, slot: MealSlot, exclude: string[] = [], quick = false): Promise<Meal | null> {
+      const snap = s();
+      const old = snap.plans.find((p) => p.date === date && p.slot === slot);
+      const skip = [...exclude, ...(old ? [old.mealId] : []), ...snap.plans.filter((p) => p.date === date).map((p) => p.mealId)];
+      const [pick] = recommend({ feeling: 'surprise', minutes: quick ? 10 : 30, place: 'home', slot }, sel.allMeals(snap), sel.foodRules(snap), sel.taste(snap, date), { exclude: skip, count: 1 });
+      if (!pick) return null;
+      await store.write(async (r) => {
+        if (old) await r.signals.put({ id: newId('sg'), mealId: old.mealId, kind: 'swapped', createdAt: iso() });
+        await r.plans.put({ id: old?.id ?? newId('mp'), date, slot, mealId: pick.meal.id });
+      });
+      return pick.meal;
+    },
+    toggleFavorite: (mealId: string) => store.write(async (r) => {
+      if (await r.favorites.get(mealId)) await r.favorites.remove(mealId);
+      else await r.favorites.put({ mealId, createdAt: `${todayKey()}T${clock().toTimeString().slice(0, 8)}` });
+    }),
+    saveCustomMeal: (m: Omit<Meal, 'id' | 'custom'> & { id?: string }) => store.write(async (r) => {
+      if (!m.name.trim()) throw new Error('Give your meal a name.');
+      const { id: given, name, ingredients, ...data } = m;
+      const id = given ?? newId('meal');
+      await r.meals.put({ id, name: name.trim(), data, createdAt: iso() });
+      for (const old of await r.mealIngredients.all({ where: { mealId: id } })) await r.mealIngredients.remove(old.id);
+      for (const x of ingredients) await r.mealIngredients.put({ id: newId('mi'), mealId: id, ingredientId: x.id, qty: x.qty, unit: x.unit });
+      return id;
+    }),
+    deleteCustomMeal: (id: string) => store.write(async (r) => {
+      await r.meals.remove(id);
+      await r.favorites.remove(id);
+      for (const p of await r.plans.all({ where: { mealId: id } })) await r.plans.remove(p.id);
+      for (const p of await r.mealIngredients.all({ where: { mealId: id } })) await r.mealIngredients.remove(p.id);
+    }),
+
+    async planMeals(start: DateKey, days = 7, replace = false) {
+      const snap = s();
+      const end = addDays(start, days - 1);
+      const inRange = snap.plans.filter((p) => p.date >= start && p.date <= end);
+      const logged = (p: { date: string; slot: string }) => snap.mealLogs.some((l) => l.date === p.date && l.slot === p.slot);
+      const keep = inRange.filter((p) => !replace || p.slot === 'sweet' || logged(p));
+      const fresh = planWeek({
+        start, days, meals: sel.allMeals(snap), rules: sel.foodRules(snap), taste: sel.taste(snap, start),
+        simple: sel.simplerWeek(snap, start), existing: keep, newId: () => newId('mp'),
+      });
+      await store.write(async (r) => {
+        for (const p of inRange) if (!keep.includes(p)) await r.plans.remove(p.id);
+        for (const p of fresh) await r.plans.put(p);
+      });
+    },
+
+    // ── Groceries ────────────────────────────────────────────────────────
+    async buildGroceries(week: DateKey) {
+      const snap = s();
+      const start = weekStart(week);
+      const days = weekDays(start);
+      const from = todayKey() > start && todayKey() <= days[6] ? todayKey() : start;
+      const ids = snap.plans.filter((p) => p.date >= from && p.date <= days[6]).map((p) => p.mealId);
+      await store.write(async (r) => {
+        const list = (await r.groceryLists.first({ where: { weekStart: start } })) ?? { id: newId('gl'), weekStart: start, createdAt: iso() };
+        await r.groceryLists.put(list);
+        const existing = await r.groceryItems.all({ where: { listId: list.id } });
+        const next = mergeGroceries(list.id, existing, groceryNeeds(ids, sel.allMeals(snap)), () => newId('gi'));
+        const ids2 = new Set(next.map((x) => x.id));
+        for (const x of existing) if (!ids2.has(x.id)) await r.groceryItems.remove(x.id);
+        for (const x of next) await r.groceryItems.put(x);
+      });
+    },
+    updateGroceryItem: (item: GroceryItem, patch: Partial<GroceryItem>) => store.write((r) => r.groceryItems.put({ ...item, ...patch })),
+    addGroceryItem: (week: DateKey, name: string, section: Section) => store.write(async (r) => {
+      if (!name.trim()) return;
+      const start = weekStart(week);
+      const list = (await r.groceryLists.first({ where: { weekStart: start } })) ?? { id: newId('gl'), weekStart: start, createdAt: iso() };
+      await r.groceryLists.put(list);
+      await r.groceryItems.put({ id: newId('gi'), listId: list.id, ingredientId: null, name: name.trim(), section, qty: null, unit: '', checked: false, have: false, manual: true, removed: false });
+    }),
+
+    // ── Daily life ───────────────────────────────────────────────────────
+    async checkIn(kind: CheckInKind, mood: MoodLevel | null, note = '') {
+      const date = todayKey();
+      await store.write(async (r) => {
+        const old = await r.checkIns.first({ where: { date, kind } });
+        await r.checkIns.put({ id: old?.id ?? newId('c'), date, kind, note, createdAt: iso() });
+        if (mood) await r.moods.put({ id: `${date}:${kind}`, date, mood, source: kind, createdAt: iso() });
+      });
+      await syncMilestones();
+    },
+    updateDay: (date: DateKey, patch: Partial<DayState>) => store.write((r) => patchDay(r, date, patch)),
+    /** Marks today, and only today. Progress, plans and tomorrow are left alone. */
+    startRoughDay: () => store.write(async (r) => {
+      const date = todayKey();
+      const day = (await r.days.get(date)) ?? emptyDay(date);
+      await patchDay(r, date, { rough: true, notifications: day.notifications === 'normal' ? 'reduced' : day.notifications });
+      await r.moods.put({ id: `${date}:rough`, date, mood: 'rough', source: 'rough-day', createdAt: iso() });
+    }),
+    endRoughDay: () => store.write((r) => patchDay(r, todayKey(), { rough: false, simplified: false, notifications: 'normal', focus: null })),
+    skipItem: (date: DateKey, id: string) => store.write(async (r) => {
+      const day = (await r.days.get(date)) ?? emptyDay(date);
+      await patchDay(r, date, { skippedItems: [...new Set([...day.skippedItems, id])] });
+    }),
+    /** toDate null means rest: nothing is owed later. */
+    moveWorkout: (fromDate: DateKey, toDate: DateKey | null) => store.write(async (r) => {
+      const incoming = await r.moves.first({ where: { toDate: fromDate } });
+      if (incoming) { await r.moves.put({ ...incoming, toDate }); return; }
+      const old = await r.moves.first({ where: { fromDate } });
+      await r.moves.put({ id: old?.id ?? newId('mv'), fromDate, toDate });
+    }),
+
+    // ── Machines ─────────────────────────────────────────────────────────
+    async saveMachine({ machine, settings, workingLoad, source }: MachineInput): Promise<string> {
+      if (!machine.name.trim()) throw new Error('Give the machine a name so you can recognize it.');
+      if (workingLoad !== null && (!Number.isFinite(workingLoad) || workingLoad <= 0)) throw new Error('Enter the weight as a number above zero.');
+      return store.write(async (r) => {
+        const old = machine.id ? await r.machines.get(machine.id) : null;
+        const id = old?.id ?? newId('gm');
+        await r.machines.put({ ...machine, id, name: machine.name.trim(), createdAt: old?.createdAt ?? iso(), archived: false });
+        await r.machineSettings.put({ ...settings, machineId: id, needsHelp: workingLoad === null && settings.needsHelp });
+        if (workingLoad !== null) await confirmWorking(r, id, workingLoad, settings.unit, source);
+        return id;
+      });
+    },
+    confirmWorkingWeight: (machineId: string, load: number, source: WeightSource) => store.write(async (r) => {
+      const settings = await r.machineSettings.get(machineId);
+      if (settings) { await confirmWorking(r, machineId, load, settings.unit, source); await r.machineSettings.put({ ...settings, needsHelp: false }); }
+    }),
+    archiveMachine: (m: GymMachine) => store.write((r) => r.machines.put({ ...m, archived: true })),
+    saveTemplate: (t: WorkoutTemplate) => store.write((r) => r.templates.put(t)),
+
+    // ── Workouts ─────────────────────────────────────────────────────────
+    async startWorkout(mode: 'full' | 'short', templateId?: string) {
+      const snap = s();
+      const g = sel.gate(snap);
+      if (g.mode !== 'open') throw new Error(g.body);
+      if (sel.activeSession(snap)) return;
+      const t = snap.templates.find((x) => x.id === templateId) ?? sel.template(snap);
+      if (!t) throw new Error('Add a workout first.');
+      const chosen = sel.suitableItems(snap, t.items);
+      const items = (mode === 'short' ? trimForShort(chosen) : chosen).map((i) => {
+        const item = sel.sessionItem(snap, i);
+        return mode === 'short' ? { ...item, sets: Math.min(item.sets, i.sets) } : item;
+      });
+      const now = clock().getTime();
+      const warmup = mode === 'short' ? 5 : sel.prefs(snap).warmupMinutes;
+      await store.write((r) => r.sessions.put({
+        id: newId('s'), date: todayKey(), templateId: t.id, name: `${t.name}: ${t.focus}`, mode, status: 'active', startedAt: iso(), endedAt: null,
+        minutes: null, stopReason: null, saunaMinutes: null, state: JSON.stringify(createSession(items, now, warmup)),
+      }));
+    },
+    /** Applies one change and saves the whole session in the same transaction. */
+    async dispatch(event: SessionEvent) {
+      const { session, state } = current();
+      const next = reduce(state, event);
+      if (next === state) return;
+      const before = state.items[state.index];
+      await store.write(async (r) => {
+        await r.sessions.put({ ...session, state: JSON.stringify(next) });
+        const item = next.items[state.index];
+        const setId = (n: number) => `${session.id}:${before.exerciseId}:${n}`;
+        if (event.type === 'complete-set') {
+          const n = item.done.length;
+          const set = item.done[n - 1];
+          await r.sets.put({
+            id: setId(n), sessionId: session.id, exerciseId: item.exerciseId, machineId: item.machineId, setIndex: n, plannedReps: item.reps,
+            reps: set.reps, load: set.load, unit: item.unit, completedAt: new Date(set.at).toISOString(),
+          });
+        }
+        if (event.type === 'undo-set') await r.sets.remove(setId(before.done.length));
+        if (['feedback', 'skip', 'swap'].includes(event.type)) await saveResult(r, session, next.items.find((x) => x.exerciseId === before.exerciseId) ?? before);
+        // A weight becomes the working weight only after it was lifted and felt fine.
+        const lifted = before.done.at(-1)?.load;
+        if (event.type === 'feedback' && before.machineId && lifted && (event.feel === 'easy' || event.feel === 'comfortable')) {
+          const last = latestWorking(await r.workingWeights.all({ where: { machineId: before.machineId } }), before.machineId);
+          await confirmWorking(r, before.machineId, lifted, before.unit, !last ? 'self' : lifted > last.load ? 'increase' : 'decrease');
+        }
+      });
+    },
+    async finishWorkout(saunaMinutes: number | null = null) {
+      await endSession('finish', null, saunaMinutes);
+      await syncMilestones();
+    },
+    discardWorkout: () => store.write(async (r) => {
+      const session = await r.sessions.first({ where: { status: 'active' } });
+      if (session) await r.sessions.remove(session.id);
+    }),
+    /** Ends any workout at once and pauses exercise prompts until the user clears it. */
+    async stopForSymptom(symptom: string) {
+      if (sel.activeSession(s())) await endSession('stopped', symptom, null);
+      await store.write((r) => r.holds.put({ id: newId('h'), symptom, startedAt: iso(), clearedAt: null }));
+      await syncMilestones();
+    },
+    clearHold: () => store.write(async (r) => { for (const h of await r.holds.all({ where: { clearedAt: null } })) await r.holds.put({ ...h, clearedAt: iso() }); }),
+    async logVisit(e: { date?: DateKey; minutes: number | null; name: string }) {
+      await store.write((r) => r.sessions.put({
+        id: newId('s'), date: e.date ?? todayKey(), templateId: null, name: e.name, mode: 'visit', status: 'completed', startedAt: iso(), endedAt: iso(),
+        minutes: e.minutes, stopReason: null, saunaMinutes: null, state: null,
+      }));
+      await syncMilestones();
+    },
+    deleteSession: (id: string) => store.write((r) => r.sessions.remove(id)),
+
+    // ── Reflection ───────────────────────────────────────────────────────
+    saveReview: (start: DateKey, feeling: WeekFeeling) => store.write((r) => r.reviews.put({
+      weekStart: start, summary: reviewLines(sel.review(s(), start, todayKey())).join('\n'), feeling, simplifyNext: shouldSimplify(feeling), createdAt: iso(),
+    })),
+    async askCoach(text: string) {
+      const reply = await selectCoach(null, false).reply(text, sel.coachFacts(s(), clock()));
+      await store.write(async (r) => {
+        await r.messages.put({ id: newId('q'), role: 'me', text: text.trim(), topic: reply.topic, createdAt: iso() });
+        await r.messages.put({ id: newId('r'), role: 'coach', text: reply.text, topic: reply.topic, createdAt: iso() });
+      });
+      return reply;
+    },
+    clearChat: () => store.write((r) => r.messages.clear()),
+
+    // ── Notifications ────────────────────────────────────────────────────
+    recordNotification: (n: NotificationRecord) => store.write((r) => r.notifications.put(n)),
+    /** Returns false when a snooze would land in quiet hours or tomorrow. */
+    async snooze(n: Pick<NotificationRecord, 'id' | 'date' | 'category' | 'itemId'>): Promise<boolean> {
+      const at = snoozeUntil(clock(), sel.notificationPrefs(s()));
+      await store.write((r) => r.notifications.put({ ...n, fireAt: (at ?? clock()).toISOString(), status: at ? 'snoozed' : 'skipped' }));
+      return at !== null;
+    },
+    todayKey,
+    syncMilestones,
+  };
+  return actions;
+}
+
+export const isSunday = (d: DateKey) => weekday(d) === 0;

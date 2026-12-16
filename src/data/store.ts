@@ -10,7 +10,7 @@ export type Where<R> = { [K in keyof R]?: R[K] | { from?: R[K]; to?: R[K] } };
 export interface Query<R> { where?: Where<R>; orderBy?: keyof R & string; desc?: boolean; limit?: number }
 
 export class Repository<R> {
-  constructor(private driver: Driver, private def: TableDef<R>) {}
+  constructor(private driver: Driver, private def: TableDef<R>, private touched: () => void) {}
 
   private col = (k: string) => `"${snake(k)}"`;
 
@@ -66,6 +66,7 @@ export class Repository<R> {
 
   /** Insert, or update in place when the key already exists. Call inside Store.write. */
   async put(row: R): Promise<void> {
+    this.touched();
     const keys = Object.keys(this.def.columns) as (keyof R & string)[];
     const cols = keys.map(this.col);
     const updates = cols.filter((c) => c !== this.col(this.def.key)).map((c) => `${c} = excluded.${c}`);
@@ -77,55 +78,78 @@ export class Repository<R> {
   }
 
   async remove(id: string): Promise<void> {
+    this.touched();
     await this.driver.run(`DELETE FROM ${this.def.name} WHERE ${this.col(this.def.key)} = ?`, [id]);
   }
 
   async clear(): Promise<void> {
+    this.touched();
     await this.driver.run(`DELETE FROM ${this.def.name}`);
   }
 }
 
 export type Repos = { [K in keyof Tables]: Repository<RowOf<Tables[K]>> };
 export type ReadRepos = { [K in keyof Repos]: Pick<Repos[K], 'all' | 'first' | 'get'> };
+export type Snapshot = { readonly [K in keyof Tables]: readonly RowOf<Tables[K]>[] };
 
+/**
+ * The app's data. Screens read `snapshot`, an in-memory copy of every table, and change things only
+ * through `write`. After each commit just the tables that changed are read again.
+ */
 export class Store {
   private repos: Repos;
+  private dirty = new Set<keyof Tables>();
   private queue: Promise<unknown> = Promise.resolve();
   private listeners = new Set<() => void>();
-  /** Increases after each committed write, so screens know to re-read. */
-  version = 0;
+  snapshot = {} as Snapshot;
 
   private constructor(private driver: Driver) {
     this.repos = Object.fromEntries(
-      Object.entries(ALL_TABLES).map(([name, def]) => [name, new Repository(driver, def as unknown as TableDef<unknown>)]),
+      (Object.keys(ALL_TABLES) as (keyof Tables)[]).map((name) => [
+        name, new Repository(driver, ALL_TABLES[name] as unknown as TableDef<unknown>, () => this.dirty.add(name)),
+      ]),
     ) as unknown as Repos;
   }
 
   static async open(driver: Driver): Promise<Store> {
     await migrate(driver);
-    return new Store(driver);
+    const store = new Store(driver);
+    (Object.keys(ALL_TABLES) as (keyof Tables)[]).forEach((name) => store.dirty.add(name));
+    await store.refresh();
+    return store;
   }
 
   get read(): ReadRepos { return this.repos; }
+
+  private async refresh(): Promise<void> {
+    const names = [...this.dirty];
+    this.dirty.clear();
+    const rows = await Promise.all(names.map((n) => (this.repos[n] as unknown as Repository<unknown>).all()));
+    this.snapshot = { ...this.snapshot, ...Object.fromEntries(names.map((n, i) => [n, rows[i]])) };
+  }
 
   /** Runs one atomic transaction. Writes queue, so they can never interleave. Don't nest. */
   write<T>(fn: (repos: Repos) => Promise<T>): Promise<T> {
     const task = this.queue.then(async () => {
       await this.driver.exec('BEGIN IMMEDIATE');
+      let result: T;
       try {
-        const result = await fn(this.repos);
+        result = await fn(this.repos);
         await this.driver.exec('COMMIT');
-        this.version++;
-        this.listeners.forEach((l) => l());
-        return result;
       } catch (error) {
+        this.dirty.clear();
         await this.driver.exec('ROLLBACK');
         throw error;
       }
+      await this.refresh();
+      this.listeners.forEach((l) => l());
+      return result;
     });
     this.queue = task.catch(() => undefined);
     return task;
   }
+
+  getSnapshot = (): Snapshot => this.snapshot;
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);

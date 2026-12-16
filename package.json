@@ -28,7 +28,6 @@
     "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
-    "expo-task-manager": "~58.0.15",
     "lucide-react-native": "^1.92.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -60,7 +59,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "jest",
+    "test": "TZ=America/New_York NODE_NO_WARNINGS=1 jest",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm test"
   },
