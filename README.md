@@ -42,20 +42,20 @@ Needs a free Expo account and a **paid Apple Developer membership** ($99 a year 
 Run these in a normal terminal, because they ask questions:
 
 ```bash
-npx eas-cli@latest device:create                            # once per iPhone
-npx eas-cli@latest build --platform ios --profile preview
+npm run ios:device     # once per iPhone
+npm run ios:build
 ```
 
-1. `device:create` signs in to Apple, then offers ways to register. Choose **Website**, open the link on the iPhone in Safari, and install the profile in Settings.
-2. `build` asks to sign in again and creates the certificate and profile. Pick your iPhone when asked.
+1. `ios:device` signs in to Apple, shows your team and asks you to confirm it. It then offers ways to register. Choose **Website**, open the link on the iPhone in Safari, and install the profile in Settings.
+2. `ios:build` confirms the team again and creates the certificate and profile. Pick your iPhone when asked.
 3. When it finishes, open the build link on the iPhone and tap Install.
 4. Turn on **Settings > Privacy & Security > Developer Mode** and restart when asked.
 
-Check the Apple ID before you press Enter. The tool suggests the last one used on this computer, which may belong to another organization.
+Use these commands instead of running `eas` directly. `eas` suggests the last Apple ID used on the computer, and picks a team without asking if there's only one. These commands refuse a saved Apple ID and any team that isn't an Individual one.
 
-To update, run `build` again and install over the top. Your data stays. A newly added iPhone needs a new build.
+To update, run `npm run ios:build` again and install over the top. Your data stays. A newly added iPhone needs a new build.
 
-The project belongs to the `brisnit` Expo account. If you fork this, replace `owner` and `extra.eas.projectId` in `app.json`.
+The project belongs to the `brisnit` Expo account. If you fork this, replace `owner` and `extra.eas.projectId` in `app.json`, and the values in `scripts/iosGuard.js`.
 
 ### iPhone, without the paid membership
 

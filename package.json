@@ -61,6 +61,8 @@
     "lint": "expo lint",
     "test": "TZ=America/New_York NODE_NO_WARNINGS=1 jest",
     "typecheck": "tsc --noEmit",
+    "ios:device": "npx --yes --package=eas-cli@28.4.1 node scripts/ios.mjs device",
+    "ios:build": "npx --yes --package=eas-cli@28.4.1 node scripts/ios.mjs build",
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "private": true,
