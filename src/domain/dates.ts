@@ -34,6 +34,18 @@ export const weekStart = (key: DateKey): DateKey => addDays(key, -((weekday(key)
 
 export const weekDays = (start: DateKey): DateKey[] => Array.from({ length: 7 }, (_, i) => addDays(start, i));
 
+/** Months are written YYYY-MM. */
+export function shiftMonth(month: string, by: number): string {
+  const [y, m] = month.split('-').map(Number);
+  return toKey(new Date(y, m - 1 + by, 1)).slice(0, 7);
+}
+/** Whole Monday-to-Sunday weeks covering a month, so it includes a few days from the months around it. */
+export function monthGrid(month: string): DateKey[] {
+  const start = weekStart(`${month}-01`);
+  const last = addDays(`${shiftMonth(month, 1)}-01`, -1);
+  return Array.from({ length: daysBetween(start, weekStart(last)) + 7 }, (_, i) => addDays(start, i));
+}
+
 export const minutesOfDay = (d: Date): number => d.getHours() * 60 + d.getMinutes();
 
 export function atMinutes(key: DateKey, minutes: number): Date {

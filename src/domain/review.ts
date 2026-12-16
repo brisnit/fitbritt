@@ -45,7 +45,7 @@ export function buildReview(i: ReviewInput): WeekReview {
   const planned = i.plans.filter((p) => inWeek(p.date)).length;
   const target = i.workoutTarget;
 
-  const worked = target > 0 && visits >= target ? 'You made it to every workout you planned.'
+  const worked = target > 0 && visits >= target ? 'You reached your workout goal for the week.'
     : recovered > 0 ? 'You had a hard day and came back. That’s the part that matters most.'
     : visits > 0 ? `You got to the gym ${visits === 1 ? 'once' : `${visits} times`}. It all counts.`
     : logs.length >= 7 ? 'You kept up with your meals all week.'

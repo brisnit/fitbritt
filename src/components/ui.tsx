@@ -162,7 +162,7 @@ export function Stepper({ label, value, onMinus, onPlus, big }: { label: string;
       {!big && <Txt v="strong" style={{ flex: 1 }}>{label}</Txt>}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, flex: big ? 1 : undefined, justifyContent: 'space-between' }}>
         <IconButton icon={Minus} filled label={`Lower ${label}, now ${value}`} onPress={onMinus} />
-        <Txt v={big ? 'hero' : 'heading'} center style={{ minWidth: 104 }}>{value}</Txt>
+        <Txt v={big ? 'hero' : 'heading'} center style={{ minWidth: 88 }}>{value}</Txt>
         <IconButton icon={Plus} filled label={`Raise ${label}, now ${value}`} onPress={onPlus} />
       </View>
     </View>

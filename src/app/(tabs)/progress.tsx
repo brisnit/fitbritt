@@ -29,7 +29,7 @@ export default function Progress() {
   const router = useRouter();
   const [range, setRange] = useState<RangeId>('90d');
   const today = actions.todayKey();
-  const { units, hideWeight, workoutDays } = sel.prefs(s);
+  const { units, hideWeight, weeklyTarget } = sel.prefs(s);
   const w = sel.weight(s, today);
   const all = dailyPoints([...s.weights]);
   const shown = inRange(all, range, today);
@@ -80,7 +80,7 @@ export default function Progress() {
         </Grid>
         <View accessible accessibilityLabel={`Visits per week over the last eight weeks: ${weeks.map((x) => x.n).join(', ')}`}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-            {weeks.map((x, i) => <View key={x.start} style={{ flex: 1, gap: 4 }}>{Array.from({ length: Math.max(workoutDays.length, x.n, 1) }, (_, n, total = Math.max(workoutDays.length, x.n, 1)) => <View key={n} style={{ height: 18, borderRadius: 4, backgroundColor: total - n <= x.n ? c.accent : c.raised }} />)}<Txt v="caption" color={i === 7 ? 'text' : 'muted'} center numberOfLines={1} maxFontSizeMultiplier={1.1}>{i === 7 ? 'Now' : `${Number(x.start.slice(5, 7))}/${Number(x.start.slice(8))}`}</Txt></View>)}
+            {weeks.map((x, i) => <View key={x.start} style={{ flex: 1, gap: 4 }}>{Array.from({ length: Math.max(weeklyTarget, x.n, 1) }, (_, n, total = Math.max(weeklyTarget, x.n, 1)) => <View key={n} style={{ height: 18, borderRadius: 4, backgroundColor: total - n <= x.n ? c.accent : c.raised }} />)}<Txt v="caption" color={i === 7 ? 'text' : 'muted'} center numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ marginHorizontal: -12, maxWidth: 60 }}>{i === 7 ? 'Now' : i % 2 ? ' ' : `${Number(x.start.slice(5, 7))}/${Number(x.start.slice(8))}`}</Txt></View>)}
           </View>
         </View>
       </Section>

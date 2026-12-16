@@ -21,6 +21,8 @@ export interface UserPreferences {
   hideWeight: boolean;
   /** 0 = Sunday … 6 = Saturday */
   workoutDays: number[];
+  /** Workouts to aim for each week, whatever the number of gym days. 0 means no goal. */
+  weeklyTarget: number;
   workoutTime: number;
   wakeTime: number;
   bedTime: number;

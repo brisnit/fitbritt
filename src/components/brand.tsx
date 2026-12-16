@@ -46,15 +46,3 @@ export function Wordmark({ height = 22 }: { height?: number }) {
     </View>
   );
 }
-
-/** Weekly progress as bits: filled for done, outlined for still open. Never red, never crossed out. */
-export function Bits({ done, total, size = 22, label }: { done: number; total: number; size?: number; label: string }) {
-  const { c } = useTheme();
-  return (
-    <View accessible accessibilityLabel={label} style={{ flexDirection: 'row', gap: 6 }}>
-      {Array.from({ length: Math.max(total, done) }, (_, i) => (
-        <View key={i} style={{ width: size, height: size, borderRadius: size / 7, backgroundColor: i < done ? c.accent : 'transparent', borderWidth: i < done ? 0 : 2, borderColor: c.muted }} />
-      ))}
-    </View>
-  );
-}

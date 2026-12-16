@@ -85,6 +85,9 @@ Use **Profile > Test reminders**. Tests use the same iOS schedule and buttons as
 - [ ] Profile > Vibration off stops it
 
 **Comfort**
+- [ ] On Today, the weight and gym cards fit the screen and sit side by side. With larger text they stack
+- [ ] Log workout on Today: pick last week in the calendar and save. Then edit it and remove it from Calendar
+- [ ] After updating the app, your weekly goal, weights and history are what they were before
 - [ ] The keyboard never covers the field you're typing in
 - [ ] In setup, on the weight step: 420 and "20 lbs" give a first milestone of 400 lbs
 - [ ] Still there: choose Custom and type an amount. The field, the answer and Continue all stay above the keyboard

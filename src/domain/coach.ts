@@ -32,7 +32,7 @@ export function insights(f: CoachFacts): CoachReply[] {
   if (f.week.target > 0 && f.week.visits >= f.week.target) {
     out.push({ topic: 'week-complete', text: `You’ve made it to the gym ${times(f.week.visits)} this week. That’s the consistency we’re building.`, links: [] });
   } else if (f.week.visits > 0) {
-    out.push({ topic: 'week-progress', text: `${f.week.visits} of ${f.week.target} gym visits so far this week. You’re on your way.`, links: [] });
+    out.push({ topic: 'week-progress', text: `${f.week.target > 0 ? `${f.week.visits} of ${f.week.target} gym visits` : `${f.week.visits} gym ${f.week.visits === 1 ? 'visit' : 'visits'}`} so far this week. You’re on your way.`, links: [] });
   }
   const evenings = f.moods.filter((m) => since(m.date, 14) && (m.mood === 'low' || m.mood === 'rough') && m.source === 'evening').length
     + f.days.filter((d) => d.rough && since(d.date, 14)).length;

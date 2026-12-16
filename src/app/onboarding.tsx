@@ -8,6 +8,7 @@ import { DietQuestions, HealthQuestions, splitList } from '../components/healthF
 import { FormScroll } from '../components/formScroll';
 import { LossPicker } from '../components/lossPicker';
 import { Button, Field, IconButton, MultiChoices, Rise, Segments, TimeRow, Txt } from '../components/ui';
+import { WeeklyGoal } from '../components/weeklyGoal';
 import { EQUIPMENT } from '../content/exercises';
 import { DEFAULT_HEALTH, DEFAULT_PREFERENCES } from '../data/defaults';
 import { weekStart, daysBetween, WEEKDAYS } from '../domain/dates';
@@ -101,7 +102,7 @@ export default function Onboarding() {
     welcome: ['', ''], you: ['First, the basics', 'Only your name is needed. You can fill in the rest any time.'],
     weight: ['Where you are today', 'All optional. It stays on this phone, and you can hide weight completely.'],
     health: ['Your health', 'This keeps suggestions sensible. Skip anything that doesn’t apply.'],
-    gym: ['Your gym days', 'Three is a great number. Change it whenever life does.'], food: ['Food you like', 'No calories, no macros. Just meals that fit you.'],
+    gym: ['Your workouts', 'Three a week is a great number. Change it whenever life does.'], food: ['Food you like', 'No calories, no macros. Just meals that fit you.'],
     day: ['The shape of your day', 'Close enough is fine. You can change these any time.'], reminders: ['A few gentle nudges', 'One for your workout, one for dinner and one for an evening check-in.'],
   };
 
@@ -159,6 +160,8 @@ export default function Onboarding() {
               {hasHealthFlag(h) && !isCleared(h) && <Txt v="small" color="warmText">Workout suggestions will stay off for now. You can still log gym visits, and change this later.</Txt>}
             </>}
             {id === 'gym' && <>
+              <WeeklyGoal value={p.weeklyTarget} onChange={(weeklyTarget) => pref({ weeklyTarget })} />
+              <Txt v="strong">Which days usually work?</Txt>
               <MultiChoices options={[1, 2, 3, 4, 5, 6, 0].map((d) => ({ id: d, label: WEEKDAYS[d].slice(0, 3) }))} value={p.workoutDays} onChange={(workoutDays) => pref({ workoutDays })} />
               <TimeRow label="Usual time" value={p.workoutTime} onChange={(workoutTime) => pref({ workoutTime })} />
               <Field label="Gym name (optional)" value={p.gymName} onChangeText={(gymName) => pref({ gymName })} />

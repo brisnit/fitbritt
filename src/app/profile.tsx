@@ -27,7 +27,7 @@ export default function Profile() {
     <Page title={p.firstName || 'Your profile'}>
       {demo && <View style={{ marginTop: space.l }}><Button kind="warm" title="Leave demo mode" onPress={() => attempt(async () => { await setDemo(false); router.replace('/'); })} /></View>}
       <Section gap={0}>
-        <Row icon={Clock} title="Schedule" detail="Workout days, meals and sleep" onPress={() => router.push('/schedule')} />
+        <Row icon={Clock} title="Schedule" detail="Weekly goal, gym days, meals and sleep" onPress={() => router.push('/schedule')} />
         <Row icon={Bell} title="Reminders" onPress={() => router.push('/notifications')} />
         <Row icon={BellRing} title="Test reminders" detail="Send one in 10 seconds" onPress={() => router.push('/test-reminders')} />
         <Row icon={HeartPulse} title="Health and safety" onPress={() => router.push('/health')} />

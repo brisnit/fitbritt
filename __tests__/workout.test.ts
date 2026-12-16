@@ -124,7 +124,7 @@ describe('schedule', () => {
     expect(moveOptions('2026-01-07', [1, 3, 5], [])).toEqual(['2026-01-08', '2026-01-10', '2026-01-11']);
   });
   it('counts one visit per day, Monday to Sunday', () => {
-    const p = weekProgress('2026-01-11', [1, 3, 5], [session('2026-01-05', 'a'), session('2026-01-05', 'b'), session('2026-01-04', 'c')]);
+    const p = weekProgress('2026-01-11', 3, [session('2026-01-05', 'a'), session('2026-01-05', 'b'), session('2026-01-04', 'c')]);
     expect(p).toMatchObject({ target: 3, visits: 1 });
   });
 });

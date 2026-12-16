@@ -21,7 +21,9 @@ export function parseBackup(text: string): Backup {
   if (data.schema > MIGRATIONS.length) throw new Error('This backup is from a newer version of FitBritt. Update the app, then try again.');
   for (const rows of Object.values(data.tables)) if (!Array.isArray(rows)) throw new Error('This backup is damaged, so nothing was changed.');
   for (const name of Object.keys(data.photos ?? {})) if (!/^[\w-]+\.(jpe?g|png|heic|webp)$/i.test(name)) throw new Error('This backup is damaged, so nothing was changed.');
-  return { ...data, photos: data.photos ?? {} };
+  // Backups from before the weekly target was its own setting, when it was the number of gym days.
+  const preferences = (data.tables.preferences as { workoutDays?: number[]; weeklyTarget?: number }[] | undefined)?.map((p) => ({ ...p, weeklyTarget: p.weeklyTarget ?? p.workoutDays?.length ?? 3 }));
+  return { ...data, tables: { ...data.tables, ...(preferences && { preferences }) }, photos: data.photos ?? {} };
 }
 
 /** Replaces everything in one transaction. If any row is bad, the current data stays exactly as it was. */

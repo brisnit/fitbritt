@@ -14,7 +14,7 @@ export const TABLES = {
     goalKg: 'num', onboardedAt: 'text',
   }),
   preferences: def<Single<T.UserPreferences>>('user_preferences', 'id', {
-    id: 'text', units: 'text', theme: 'text', hideWeight: 'bool', workoutDays: 'json', workoutTime: 'num',
+    id: 'text', units: 'text', theme: 'text', hideWeight: 'bool', workoutDays: 'json', weeklyTarget: 'num', workoutTime: 'num',
     wakeTime: 'num', bedTime: 'num', breakfastTime: 'num', lunchTime: 'num', dinnerTime: 'num', sweetTime: 'num',
     afternoonTime: 'num', eveningTime: 'num', foodLikes: 'json', foodDislikes: 'json', equipment: 'json',
     gymName: 'text', haptics: 'bool', warmupMinutes: 'num',

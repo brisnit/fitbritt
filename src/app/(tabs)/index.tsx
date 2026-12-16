@@ -1,14 +1,13 @@
 import { useRouter } from 'expo-router';
 import { Check, Circle, CloudRain } from 'lucide-react-native';
 import { View } from 'react-native';
-import { Bits } from '../../components/brand';
 import { Celebration } from '../../components/celebration';
 import { NextMoveCard } from '../../components/nextMove';
 import { TabScreen } from '../../components/tabScreen';
+import { TodayCards } from '../../components/todayCards';
 import { Button, LinkText, Panel, Press, Rise, Row, Section, Txt } from '../../components/ui';
-import { addDays, formatDate, formatTime, relativeDay, weekStart, weekday } from '../../domain/dates';
+import { addDays, formatDate, formatTime, weekStart, weekday } from '../../domain/dates';
 import { greeting, type DayItem } from '../../domain/day';
-import { formatNumber, toDisplayWeight, weightUnit } from '../../domain/units';
 import { useApp, useNow } from '../../state/app';
 import * as sel from '../../state/selectors';
 import { space, useTheme } from '../../theme';
@@ -18,8 +17,6 @@ export default function Today() {
   const now = useNow();
   const router = useRouter();
   const t = sel.today(s, now);
-  const p = sel.prefs(s);
-  const weight = sel.weight(s, t.date);
   const insight = sel.topInsight(s, now);
   const reviewWeek = weekday(t.date) === 0 ? weekStart(t.date) : weekday(t.date) <= 2 ? addDays(weekStart(t.date), -7) : null;
   const hasHistory = reviewWeek !== null && sel.allActiveDates(s).some((d) => d >= reviewWeek && d <= addDays(reviewWeek, 6));
@@ -45,21 +42,7 @@ export default function Today() {
         )}
         <Rise><NextMoveCard today={t} now={now} /></Rise>
 
-        <View style={{ flexDirection: 'row', marginTop: space.xl, gap: space.xl, alignItems: 'flex-end' }}>
-          {!p.hideWeight && (
-            <Press onPress={() => router.push('/log-weight')} label={weight.current ? `Current weight ${toDisplayWeight(weight.current.kg, p.units)} ${weightUnit(p.units)}. Log weight` : 'Log your weight'} style={{ flex: 1 }}>
-              <Txt v="small" color="muted">Current weight</Txt>
-              {weight.current
-                ? <><View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}><Txt v="display">{formatNumber(toDisplayWeight(weight.current.kg, p.units))}</Txt><Txt v="heading" color="muted">{weightUnit(p.units)}</Txt></View><Txt v="caption" color="muted">{relativeDay(weight.current.date, t.date)}</Txt></>
-                : <><Txt v="display">Log it</Txt><Txt v="caption" color="muted">Takes a few seconds</Txt></>}
-            </Press>
-          )}
-          <Press onPress={() => router.push('/calendar')} label={`${t.week.visits} of ${t.week.target} workouts this week. Open calendar`} style={{ flex: 1 }}>
-            <Txt v="small" color="muted">This week at the gym</Txt>
-            <View style={{ height: 47, justifyContent: 'center' }}><Bits done={t.week.visits} total={t.week.target} size={26} label="" /></View>
-            <Txt v="caption" color="muted">{t.week.visits} of {t.week.target} workouts</Txt>
-          </Press>
-        </View>
+        <TodayCards week={t.week} date={t.date} />
 
         {reviewDue && <View style={{ marginTop: space.l }}><Row title="Your week in review" detail="A quick look back, and one idea" onPress={() => router.push(`/weekly-review?week=${reviewWeek}`)} last /></View>}
 
@@ -102,7 +85,7 @@ function PlanRow({ item, last, date }: { item: DayItem; last: boolean; date: str
         <Txt v="small" color={item.status === 'now' ? 'accentText' : 'muted'} style={{ width: 74 }} maxFontSizeMultiplier={1.4}>{formatTime(item.minutes)}</Txt>
         <View style={{ flex: 1 }}>
           <Txt v="strong" color={done ? 'muted' : 'text'}>{item.title}</Txt>
-          {!!item.detail && <Txt v="small" color="muted" numberOfLines={1}>{item.detail}</Txt>}
+          {!!item.detail && <Txt v="small" color="muted">{item.detail}</Txt>}
         </View>
       </Press>
       {item.status === 'skipped'

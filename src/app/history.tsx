@@ -23,7 +23,8 @@ export default function History() {
           {!results.length && <Txt color="muted">You showed up. That’s the whole entry.</Txt>}
           {session.stopReason && <Txt color="muted" style={{ marginTop: space.m }}>Stopped because of {session.stopReason.toLowerCase()}.</Txt>}
         </View>
-        <Button style={{ marginTop: space.xl }} kind="quiet" title="Delete this entry" onPress={async () => { if (await confirm('Delete this entry?', 'It will be removed from your history.', 'Delete', true) && await attempt(() => actions.deleteSession(session.id))) goBack(); }} />
+        <Button style={{ marginTop: space.xl }} kind="secondary" title="Edit this workout" onPress={() => router.push(`/log-visit?id=${session.id}`)} />
+        <Button style={{ marginTop: space.s }} kind="quiet" title="Delete this entry" onPress={async () => { if (await confirm('Delete this entry?', 'It will be removed from your history.', 'Delete', true) && await attempt(() => actions.deleteSession(session.id))) goBack(); }} />
       </Page>
     );
   }

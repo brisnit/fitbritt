@@ -12,6 +12,7 @@ import type {
   CheckInKind, DayState, Fullness, GroceryItem, GymMachine, HealthRestrictions, MachineSettings, Meal, MealLogKind, MealSlot, Milestone, MoodLevel,
   NotificationPreferences, NotificationRecord, Section, UserPreferences, UserProfile, WeekFeeling, WeightSource, WorkoutSession, WorkoutTemplate,
 } from '../domain/types';
+import { countsAsVisit, looksLikeSame, MAX_MINUTES } from '../domain/workoutSchedule';
 import { MAX_KG, MIN_KG } from '../domain/units';
 import * as sel from './selectors';
 
@@ -29,9 +30,11 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
 
   const syncMilestones = () => store.write(async (r) => {
     const snap = s();
+    const { onboardedAt } = sel.profile(snap);
     const earned = newlyAchieved(snap.milestones, {
       today: todayKey(), startingKg: sel.profile(snap).startingKg, weights: snap.weights, sessions: snap.sessions,
-      weeklyTarget: sel.prefs(snap).workoutDays.length, activeDates: sel.allActiveDates(snap), days: snap.days,
+      weeklyTarget: sel.prefs(snap).weeklyTarget, activeDates: sel.allActiveDates(snap), days: snap.days,
+      since: onboardedAt ? toKey(new Date(onboardedAt)) : null,
     });
     for (const m of earned) await r.milestones.put(m);
   });
@@ -57,6 +60,13 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
     const last = latestWorking(await r.workingWeights.all({ where: { machineId } }), machineId);
     if (last?.load === load && last.unit === unit) return;
     await r.workingWeights.put({ id: newId('ww'), machineId, load, unit, source, confirmedAt: iso() });
+  }
+
+  // The database would remove these on its own, but then nothing would tell the screens to read them again.
+  async function removeSession(r: Repos, id: string) {
+    for (const x of await r.sets.all({ where: { sessionId: id } })) await r.sets.remove(x.id);
+    for (const x of await r.results.all({ where: { sessionId: id } })) await r.results.remove(x.id);
+    await r.sessions.remove(id);
   }
 
   const current = (): { session: WorkoutSession; state: SessionState } => {
@@ -338,7 +348,7 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
     },
     discardWorkout: () => store.write(async (r) => {
       const session = await r.sessions.first({ where: { status: 'active' } });
-      if (session) await r.sessions.remove(session.id);
+      if (session) await removeSession(r, session.id);
     }),
     /** Ends any workout at once and pauses exercise prompts until the user clears it. */
     async stopForSymptom(symptom: string) {
@@ -347,14 +357,35 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
       await syncMilestones();
     },
     clearHold: () => store.write(async (r) => { for (const h of await r.holds.all({ where: { clearedAt: null } })) await r.holds.put({ ...h, clearedAt: iso() }); }),
-    async logVisit(e: { date?: DateKey; minutes: number | null; name: string }) {
-      await store.write((r) => r.sessions.put({
-        id: newId('s'), date: e.date ?? todayKey(), templateId: null, name: e.name, mode: 'visit', status: 'completed', startedAt: iso(), endedAt: iso(),
-        minutes: e.minutes, stopReason: null, saunaMinutes: null, state: null,
-      }));
-      await syncMilestones();
+    /**
+     * Logs a workout, or changes one when `id` is given. Returns 'duplicate' and saves nothing when that day already
+     * has one like it, unless `again` is set.
+     */
+    async logVisit(e: { id?: string; date?: DateKey; minutes: number | null; name: string; again?: boolean }): Promise<'saved' | 'duplicate'> {
+      const date = e.date ?? todayKey();
+      if (date > todayKey()) throw new Error('That date hasn’t happened yet.');
+      if (e.minutes !== null && !(e.minutes > 0 && e.minutes <= Math.max(MAX_MINUTES, s().sessions.find((x) => x.id === e.id)?.minutes ?? 0))) throw new Error('Enter between 1 minute and 4 hours.');
+      const result = await store.write(async (r) => {
+        const old = e.id ? await r.sessions.get(e.id) : null;
+        if (e.id && (!old || !countsAsVisit(old))) throw new Error('That workout isn’t in your history any more.');
+        const next: WorkoutSession = old
+          // A guided workout keeps its name, because its sets and weights belong to it.
+          ? { ...old, date, minutes: e.minutes, name: old.mode === 'visit' ? e.name : old.name }
+          : {
+            id: newId('s'), date, templateId: null, name: e.name, mode: 'visit', status: 'completed', startedAt: iso(), endedAt: iso(),
+            minutes: e.minutes, stopReason: null, saunaMinutes: null, state: null,
+          };
+        // Changing only the length can't create a duplicate, so don't ask about one the user already accepted.
+        const moved = !old || !looksLikeSame(old, next);
+        if (moved && !e.again && (await r.sessions.all({ where: { date } })).some((x) => x.id !== next.id && countsAsVisit(x) && looksLikeSame(x, next))) return 'duplicate' as const;
+        await r.sessions.put(next);
+        if (old && old.date !== date) for (const x of await r.results.all({ where: { sessionId: old.id } })) await r.results.put({ ...x, date });
+        return 'saved' as const;
+      });
+      if (result === 'saved') await syncMilestones();
+      return result;
     },
-    deleteSession: (id: string) => store.write((r) => r.sessions.remove(id)),
+    deleteSession: (id: string) => store.write((r) => removeSession(r, id)),
 
     // ── Reflection ───────────────────────────────────────────────────────
     saveReview: (start: DateKey, feeling: WeekFeeling) => store.write((r) => r.reviews.put({

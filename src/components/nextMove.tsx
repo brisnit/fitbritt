@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { addDays, formatTime } from '../domain/dates';
 import type { DayItem } from '../domain/day';
 import { useApp } from '../state/app';
@@ -15,9 +15,13 @@ function mealHeadline(i: DayItem, when: 'now' | 'soon' | 'later'): string {
   return when === 'soon' ? `${i.title} is coming up.` : `${i.title} is next, at ${formatTime(i.minutes)}.`;
 }
 
+/** Side by side when both fit on one line, otherwise one above the other. */
+const PAIR = { flexGrow: 1, flexBasis: 'auto', paddingHorizontal: space.m } as const;
+
 /** The one thing to do. It owns the accent color so it's readable from across the room. */
 export function NextMoveCard({ today, now }: { today: TodayView; now: Date }) {
   const { c } = useTheme();
+  const { width } = useWindowDimensions();
   const { s, actions, attempt } = useApp();
   const router = useRouter();
   const { next, date } = today;
@@ -42,9 +46,9 @@ export function NextMoveCard({ today, now }: { today: TodayView; now: Date }) {
           <>
             {meal ? <Button kind="ink" title="View meal" onPress={() => router.push(`/meal/${meal.id}?date=${date}&slot=${item.slot}`)} />
               : <Button kind="ink" title="What should I eat?" onPress={() => router.push(`/what-to-eat?slot=${item.slot}`)} />}
-            <View style={{ flexDirection: 'row', gap: space.s }}>
-              {meal && <Button kind="onAccent" style={{ flex: 1 }} title="Another option" onPress={() => attempt(() => actions.swapMeal(date, item.slot!))} />}
-              <Button kind="onAccent" style={{ flex: 1 }} title="Already ate" onPress={() => router.push(`/log-food?slot=${item.slot}`)} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+              {meal && <Button kind="onAccent" style={PAIR} title="Another option" onPress={() => attempt(() => actions.swapMeal(date, item.slot!))} />}
+              <Button kind="onAccent" style={PAIR} title="Already ate" onPress={() => router.push(`/log-food?slot=${item.slot}`)} />
             </View>
           </>
         );
@@ -55,7 +59,7 @@ export function NextMoveCard({ today, now }: { today: TodayView; now: Date }) {
         detail = open ? `${item.detail}. About an hour, or a short version if you need it.` : 'Go at your own pace and log the visit.';
         buttons = (
           <>
-            <Button kind="ink" title={open ? 'Open workout' : 'Log a gym visit'} onPress={() => router.push(open ? '/workout' : '/log-visit')} />
+            <Button kind="ink" title={open ? 'Open workout' : 'Log a workout'} onPress={() => router.push(open ? '/workout' : '/log-visit')} />
             <Button kind="onAccent" title="Not today" onPress={() => router.push('/move-workout')} />
           </>
         );
@@ -85,7 +89,7 @@ export function NextMoveCard({ today, now }: { today: TodayView; now: Date }) {
           {meal && <Txt v="display" color="onAccent" style={{ marginTop: space.s }}>{meal.name}</Txt>}
           {!!detail && <Txt color="onAccent">{detail}</Txt>}
         </View>
-        {meal && <View style={{ marginRight: -space.xxl, marginTop: space.s }}><Plate portions={meal.portions} size={150} /></View>}
+        {meal && <View style={{ marginRight: -space.xxl, marginTop: space.s }}><Plate portions={meal.portions} size={width < 360 ? 104 : 150} /></View>}
       </View>
       {buttons && <View style={{ gap: space.s }}>{buttons}</View>}
     </View>

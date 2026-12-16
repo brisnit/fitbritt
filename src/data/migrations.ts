@@ -120,6 +120,12 @@ export const MIGRATIONS: string[] = [
   );
   CREATE TABLE coaching_messages (id TEXT PRIMARY KEY, role TEXT NOT NULL, text TEXT NOT NULL, topic TEXT NOT NULL, created_at TEXT NOT NULL);
   `,
+  // The weekly target used to be the number of gym days, so everyone keeps the target they had.
+  `
+  ALTER TABLE user_preferences ADD COLUMN weekly_target INTEGER NOT NULL DEFAULT 3;
+  UPDATE user_preferences SET weekly_target =
+    CASE WHEN workout_days = '[]' THEN 0 ELSE length(workout_days) - length(replace(workout_days, ',', '')) + 1 END;
+  `,
 ];
 
 export async function migrate(driver: Driver): Promise<void> {

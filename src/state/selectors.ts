@@ -106,7 +106,7 @@ export function dayItems(s: Snapshot, date: DateKey, now: Date): DayItem[] {
 }
 
 export const allActiveDates = (s: Snapshot) => activeDates({ sessions: s.sessions, logs: s.mealLogs, checkIns: s.checkIns, weights: s.weights });
-export const week = (s: Snapshot, today: DateKey) => weekProgress(today, prefs(s).workoutDays, [...s.sessions]);
+export const week = (s: Snapshot, today: DateKey) => weekProgress(today, prefs(s).weeklyTarget, [...s.sessions]);
 
 export function weight(s: Snapshot, today: DateKey) {
   const p = profile(s);
@@ -123,7 +123,7 @@ export function today(s: Snapshot, now: Date) {
 
 export function review(s: Snapshot, start: DateKey, date: DateKey) {
   return buildReview({
-    weekStart: start, today: date, workoutTarget: prefs(s).workoutDays.length, sessions: s.sessions, logs: s.mealLogs, plans: s.plans,
+    weekStart: start, today: date, workoutTarget: prefs(s).weeklyTarget, sessions: s.sessions, logs: s.mealLogs, plans: s.plans,
     favorites: s.favorites, checkIns: s.checkIns, moods: s.moods, days: s.days, moves: s.moves, mealById: mealById(s),
   });
 }

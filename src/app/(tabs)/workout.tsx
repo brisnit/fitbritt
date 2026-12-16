@@ -2,9 +2,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ClipboardList, HeartPulse, Map as MapIcon, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Bits } from '../../components/brand';
 import { TabScreen } from '../../components/tabScreen';
 import { Button, Empty, LinkText, Panel, Press, Row, Section, Segments, Txt } from '../../components/ui';
+import { WeekBar } from '../../components/weekBar';
 import { formatDate, relativeDay } from '../../domain/dates';
 import { checkExercise } from '../../domain/safety';
 import { trimForShort } from '../../domain/session';
@@ -21,6 +21,7 @@ export default function Workout() {
   const router = useRouter();
   const now = useNow();
   const t = sel.today(s, now);
+  const week = t.week.target > 0 ? `${t.week.visits} of ${t.week.target}` : `${t.week.visits} ${t.week.visits === 1 ? 'workout' : 'workouts'}`;
   const gate = sel.gate(s);
   const suggested = sel.template(s);
   const [picked, setPicked] = useState<string | null>(null);
@@ -35,9 +36,11 @@ export default function Workout() {
 
   return (
     <TabScreen title="Workout">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, marginTop: space.s }}>
-        <Bits done={t.week.visits} total={t.week.target} label={`${t.week.visits} of ${t.week.target} this week`} />
-        <Txt v="small" color="muted">{t.week.visits} of {t.week.target} this week</Txt>
+      <View style={{ marginTop: space.s }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m }}>
+          <Txt v="small" color="muted" style={{ flexShrink: 1 }}>{week} this week</Txt><LinkText title="Change goal" onPress={() => router.push('/schedule')} />
+        </View>
+        <WeekBar done={t.week.visits} total={t.week.target} label={`${week} this week`} />
       </View>
 
       {active ? (
@@ -48,7 +51,7 @@ export default function Workout() {
       ) : gate.mode !== 'open' ? (
         <Panel style={{ marginTop: space.xl }}>
           <HeartPulse size={28} color={c.warmText} /><Txt v="title">{gate.title}</Txt><Txt color="muted">{gate.body}</Txt>
-          <Button title="Log a gym visit" kind={gate.mode === 'hold' ? 'secondary' : 'primary'} onPress={() => router.push('/log-visit')} />
+          <Button title="Log a workout" kind={gate.mode === 'hold' ? 'secondary' : 'primary'} onPress={() => router.push('/log-visit')} />
           <Button kind="secondary" title="Health and safety" onPress={() => router.push('/health')} />
         </Panel>
       ) : template ? (
@@ -79,10 +82,10 @@ export default function Workout() {
           <Button big title="Start workout" onPress={begin} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <LinkText title="Edit this workout" onPress={() => router.push(`/template/${template.id}`)} />
-            <LinkText title="Just log a visit" onPress={() => router.push('/log-visit')} />
+            <LinkText title="Log one I did" onPress={() => router.push('/log-visit')} />
           </View>
         </View>
-      ) : <Empty title="No workouts yet" body="Log a gym visit to get going." />}
+      ) : <Empty title="No workouts yet" body="Log a workout to get going." />}
 
       {gate.mode === 'open' && !active && (
         <Section title="Or pick another">
@@ -103,7 +106,7 @@ export default function Workout() {
 
       <Section title="Recent" action={history.length ? <LinkText title="See all" onPress={() => router.push('/history')} /> : undefined} gap={0}>
         {history.length ? history.map((x, i) => <Row key={x.id} icon={ClipboardList} title={x.name} detail={`${relativeDay(x.date, t.date)}. ${STATUS[x.status]}`} value={x.minutes ? `${x.minutes} min` : undefined} last={i === history.length - 1} onPress={() => router.push(`/history?id=${x.id}`)} />)
-          : <Txt color="muted">Your visits will show up here. {t.week.target > 0 ? `The first one could be ${sel.gymDay(s, t.date) ? 'today' : formatDate(nextDay(s, t.date) ?? t.date)}.` : ''}</Txt>}
+          : <Txt color="muted">Your visits will show up here. {sel.gymDay(s, t.date) || nextDay(s, t.date) ? `The first one could be ${sel.gymDay(s, t.date) ? 'today' : formatDate(nextDay(s, t.date) ?? t.date)}.` : ''}</Txt>}
       </Section>
     </TabScreen>
   );

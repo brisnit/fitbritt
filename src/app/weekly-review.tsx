@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Bits } from '../components/brand';
+import { WeekBar } from '../components/weekBar';
 import { Button, Choices, LinkText, Page, Section, Txt } from '../components/ui';
 import { addDays, formatDate, weekStart } from '../domain/dates';
 import { reviewLines, shouldSimplify, type IdeaId } from '../domain/review';
@@ -26,7 +26,7 @@ export default function WeeklyReview() {
   return (
     <Page title={r.headline} subtitle={`${week === weekStart(today) ? 'This week' : 'Week of ' + formatDate(week, 'short')}${name ? `, ${name}` : ''}`}>
       <View style={{ marginTop: space.xl, gap: space.s }}>
-        {r.target > 0 && <View style={{ marginBottom: space.s }}><Bits done={r.visits} total={r.target} size={40} label={`${r.visits} of ${r.target} gym visits`} /></View>}
+        {r.target > 0 && <View style={{ marginBottom: space.s }}><WeekBar done={r.visits} total={r.target} height={18} label={`${r.visits} of ${r.target} gym visits`} /></View>}
         {reviewLines(r).map((x) => <Txt key={x} v="title">{x}</Txt>)}
       </View>
       <Section title="What worked" gap={space.s}><Txt>{r.worked}</Txt></Section>

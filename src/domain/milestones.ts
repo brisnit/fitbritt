@@ -27,7 +27,9 @@ export const BUILT_IN_MILESTONES: Milestone[] = [
 
 export interface MilestoneFacts {
   today: DateKey; startingKg: number | null; weights: readonly WeightEntry[]; sessions: readonly WorkoutSession[];
-  weeklyTarget: number; activeDates: DateKey[]; days: readonly DayState[];
+  weeklyTarget: number; activeDates: DateKey[];
+  /** The day setup was finished. Workouts logged from before it don't make a gap to come back from. */
+  since?: DateKey | null; days: readonly DayState[];
 }
 
 /** A milestone stays earned. Later weight changes never take it away. */
@@ -50,10 +52,11 @@ export function newlyAchieved(milestones: readonly Milestone[], f: MilestoneFact
         return at < 0 ? null : visits.find((d) => weekStart(d) === weeks[at])!;
       }
       case 'return': {
-        const gap = active.findIndex((d, i) => i > 0 && daysBetween(active[i - 1], d) >= 4);
+        const using = active.filter((d) => !f.since || d >= f.since);
+        const gap = using.findIndex((d, i) => i > 0 && daysBetween(using[i - 1], d) >= 4);
         const rough = f.days.filter((d) => d.rough).map((d) => d.date).sort()[0];
         const after = rough ? active.find((d) => d > rough) : undefined;
-        return [gap > 0 ? active[gap] : undefined, after].filter((d): d is string => !!d).sort()[0] ?? null;
+        return [gap > 0 ? using[gap] : undefined, after].filter((d): d is string => !!d).sort()[0] ?? null;
       }
       case 'weight-loss':
         return f.startingKg === null ? null : points.find((p) => f.startingKg! - p.kg >= m.targetKg! - 0.02)?.date ?? null;

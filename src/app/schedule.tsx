@@ -1,3 +1,4 @@
+import { WeeklyGoal } from '../components/weeklyGoal';
 import { MultiChoices, SavedField, Page, Section, Stepper, TimeRow, Txt } from '../components/ui';
 import { EQUIPMENT } from '../content/exercises';
 import { WEEKDAYS } from '../domain/dates';
@@ -10,7 +11,11 @@ export default function Schedule() {
   const set = (x: Parameters<typeof actions.updatePrefs>[0]) => { void attempt(() => actions.updatePrefs(x)); };
   return (
     <Page title="Schedule" subtitle="Today and your reminders follow these times.">
+      <Section title="Weekly goal" gap={0}>
+        <WeeklyGoal value={p.weeklyTarget} onChange={(weeklyTarget) => set({ weeklyTarget })} />
+      </Section>
       <Section title="Gym days">
+        <Txt v="small" color="muted">The days that usually work for you. Changing them won’t change your goal.</Txt>
         <MultiChoices options={[1, 2, 3, 4, 5, 6, 0].map((d) => ({ id: d, label: WEEKDAYS[d].slice(0, 3) }))} value={p.workoutDays} onChange={(workoutDays) => set({ workoutDays })} />
         <TimeRow label="Gym time" value={p.workoutTime} onChange={(workoutTime) => set({ workoutTime })} />
         <Stepper label="Warmup" value={`${p.warmupMinutes} min`} onMinus={() => set({ warmupMinutes: Math.max(5, p.warmupMinutes - 1) })} onPlus={() => set({ warmupMinutes: Math.min(15, p.warmupMinutes + 1) })} />

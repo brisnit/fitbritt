@@ -4,6 +4,15 @@ import type { WorkoutMove, WorkoutSession, WorkoutTemplate } from './types';
 /** A gym visit counts whatever its length. Someone who stopped for a symptom still showed up. */
 export const countsAsVisit = (s: WorkoutSession) => s.status !== 'active';
 
+export const WORKOUT_KINDS = ['Gym visit', 'Strength', 'Cardio', 'Swim', 'Class', 'Physical therapy', 'Walk'];
+export const MAX_MINUTES = 240;
+
+/** Probably the same workout entered twice: same day and same kind. A guided workout is also a gym visit. */
+export function looksLikeSame(a: Pick<WorkoutSession, 'date' | 'name' | 'mode'>, b: Pick<WorkoutSession, 'date' | 'name' | 'mode'>): boolean {
+  const kind = (x: typeof a) => (x.mode !== 'visit' || x.name === 'Gym visit' || x.name === 'Strength' ? 'gym' : x.name);
+  return a.date === b.date && kind(a) === kind(b);
+}
+
 export function isGymDay(date: DateKey, workoutDays: number[], moves: WorkoutMove[]): boolean {
   if (moves.some((m) => m.toDate === date)) return true;
   return workoutDays.includes(weekday(date)) && !moves.some((m) => m.fromDate === date);
@@ -19,10 +28,10 @@ export function nextTemplate(templates: WorkoutTemplate[], sessions: WorkoutSess
 }
 
 export interface WeekProgress { target: number; visits: number; days: DateKey[] }
-export function weekProgress(today: DateKey, workoutDays: number[], sessions: WorkoutSession[]): WeekProgress {
+export function weekProgress(today: DateKey, target: number, sessions: WorkoutSession[]): WeekProgress {
   const days = weekDays(weekStart(today));
   const dates = new Set(sessions.filter((s) => countsAsVisit(s) && s.date >= days[0] && s.date <= days[6]).map((s) => s.date));
-  return { target: workoutDays.length, visits: dates.size, days: [...dates].sort() };
+  return { target, visits: dates.size, days: [...dates].sort() };
 }
 
 /** Free days in the next week to move a workout to, skipping days that already have one. */
