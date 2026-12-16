@@ -1,6 +1,37 @@
-<!doctype html><body style="margin:0"><script>
-// Draws the app icons from the same six-bit symbol used in src/components/brand.tsx.
-const q = new URLSearchParams(location.search), size = +q.get('size'), scale = +q.get('scale'), bg = q.get('bg'), mono = q.get('mono');
-const bits = [[0,2],[1,2],[1,1],[2,2],[2,1],[2,0]], B = 28, G = 6, F = B*3+G*2, u = size*scale/F, o = (size-F*u)/2;
-document.body.innerHTML = `<svg width="${size}" height="${size}" style="display:block">${bg ? `<rect width="100%" height="100%" fill="#${bg}"/>` : ''}${bits.map(([x,y],i)=>`<rect x="${o+x*(B+G)*u}" y="${o+y*(B+G)*u}" width="${B*u}" height="${B*u}" rx="${3*u}" fill="${i===5&&!mono?'#C5F467':mono?'#FFFFFF':'#F7F8F4'}"/>`).join('')}</svg>`;
+<!doctype html><meta charset="utf-8">
+<style>
+  @font-face { font-family: Brand; src: url(../node_modules/@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf); }
+  body { margin: 0; } svg { display: block; }
+</style>
+<body><script>
+// Draws the icons and splash from the same shapes as src/components/brand.tsx. Keep the two in step.
+const q = new URLSearchParams(location.search), size = +q.get('size'), scale = +q.get('scale'), bg = q.get('bg'), tone = q.get('tone') || 'color', art = q.get('art') || 'symbol';
+const INK = '#F7F8F4', LIT = '#C5F467';
+// color: the brand. white: one flat tone. gray: for iOS tinted icons, where brightness becomes the tint.
+const [ink, lit] = { color: [INK, LIT], white: ['#FFFFFF', '#FFFFFF'], gray: ['#8E8E8E', '#FFFFFF'] }[tone];
+
+const bits = [[0,2],[1,2],[1,1],[2,2],[2,1],[2,0]], B = 28, G = 6, F = B * 3 + G * 2;
+const symbol = (x, y, w) => { const u = w / F; return bits.map(([a, b], i) => `<rect x="${x + a * (B + G) * u}" y="${y + b * (B + G) * u}" width="${B * u}" height="${B * u}" rx="${3 * u}" fill="${i === 5 ? lit : ink}"/>`).join(''); };
+
+const f = 'M0 0H58V22H24V40H52V61H24V100H0Z', t = 'M0 0H66V22H45V100H21V22H0Z';
+const b = 'M0 0H48L62 14V38L52 49L64 61V86L50 100H0ZM24 20V40H36L40 36V24L36 20ZM24 59V80H38L41 77V62L38 59Z';
+const r = 'M0 0H48L62 14V46L52 58L65 100H40L29 62H24V100H0ZM24 21V42H35L39 38V25L35 21Z';
+const glyphs = [[f, 58], [null, 24], [t, 66], [b, 64], [r, 65], [null, 24], [t, 66], [t, 66]], GAP = 9;
+const wordWidth = glyphs.reduce((n, [, w]) => n + w, 0) + GAP * 7;
+const wordmark = (x, y, w) => { let at = 0; return `<g transform="translate(${x} ${y}) scale(${w / wordWidth})">` + glyphs.map(([d, gw], i) => {
+  const s = d ? `<path transform="translate(${at} 0)" d="${d}" fill="${ink}" fill-rule="evenodd"/>` : [0, 38, 76].map((gy) => `<rect x="${at}" y="${gy}" width="${gw}" height="24" fill="${gy === 0 && i === 5 ? lit : ink}"/>`).join('');
+  at += gw + GAP; return s; }).join('') + '</g>'; };
+
+let body;
+if (art === 'lockup') {
+  // Symbol, name and line, centered as one block.
+  const w = size * scale, x = (size - w) / 2, sw = w * 0.4, wh = w * 100 / wordWidth, gap1 = w * 0.15, gap2 = w * 0.085, ts = w * 0.135;
+  const y = (size - (sw + gap1 + wh + gap2 + ts * 0.75)) / 2;
+  body = symbol((size - sw) / 2, y, sw) + wordmark(x, y + sw + gap1, w)
+    + `<text x="${size / 2}" y="${y + sw + gap1 + wh + gap2 + ts * 0.75}" text-anchor="middle" font-family="Brand" font-size="${ts}" fill="${lit}">Bit by bit.</text>`;
+} else {
+  const w = size * scale, nudge = w * 0.03; // Steps weigh down and right, so sit a touch up and left to look centered.
+  body = symbol((size - w) / 2 - nudge, (size - w) / 2 - nudge, w);
+}
+document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">${bg ? `<rect width="100%" height="100%" fill="#${bg}"/>` : ''}${body}</svg>`;
 </script>

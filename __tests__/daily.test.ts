@@ -1,7 +1,7 @@
 import { DEFAULT_PREFERENCES, emptyDay } from '../src/data/defaults';
 import { answer, insights, localCoach, QUESTIONS, respond, selectCoach } from '../src/domain/coach';
 import { addDays, atMinutes, daysBetween, formatTime, weekStart } from '../src/domain/dates';
-import { DAILY_LIMIT, diffNotifications, inQuietHours, planNotifications, signature, snoozeUntil, zoneOf, type PlannerInput } from '../src/domain/notifications';
+import { DAILY_LIMIT, diffNotifications, inQuietHours, planNotifications, signature, snoozeUntil, testReminder, zoneOf, type PlannerInput } from '../src/domain/notifications';
 import { ENCOURAGEMENT, ROUGH_CHOICES, roughReply } from '../src/domain/roughDay';
 import { formatHeight, formatWeight, fromDisplayWeight, kgToLb, lbToKg, parseWeight, toDisplayWeight } from '../src/domain/units';
 import { averageEnding, dailyPoints, inRange, rollingAverage, summarizeWeight, trend } from '../src/domain/weight';
@@ -121,6 +121,13 @@ describe('notifications', () => {
     await a.actions.startRoughDay();
     expect(on('2026-01-07')).toHaveLength(1);
     expect(plan({ exerciseOpen: false }).some((n) => n.category === 'gym' || n.category === 'movement')).toBe(false);
+  });
+  it('sends a test in ten seconds, and lets quiet hours hold it back', () => {
+    const day = new Date('2026-01-07T12:00:00'); const night = new Date('2026-01-07T21:59:55');
+    expect(testReminder('gym', day, basePrefs, true)).toMatchObject({ at: new Date('2026-01-07T12:00:10'), actions: 'gym' });
+    expect(testReminder('gym', night, basePrefs, true)).toBeNull();
+    expect(testReminder('gym', night, basePrefs, false)).not.toBeNull();
+    expect(testReminder('meal', day, { ...basePrefs, discreet: true }, false)?.body).toBe('You have a reminder.');
   });
   it('says nothing revealing on the lock screen in discreet mode', async () => {
     const { plan } = await planner();

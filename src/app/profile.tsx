@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, Clock, Database, HeartPulse, Salad } from 'lucide-react-native';
+import { Bell, BellRing, Clock, Database, HeartPulse, Salad } from 'lucide-react-native';
 import { View } from 'react-native';
 import { Button, SavedField, Page, Row, Section, Segments, ToggleRow, Txt } from '../components/ui';
 import type { ThemeMode, Units } from '../domain/types';
@@ -29,6 +29,7 @@ export default function Profile() {
       <Section gap={0}>
         <Row icon={Clock} title="Schedule" detail="Workout days, meals and sleep" onPress={() => router.push('/schedule')} />
         <Row icon={Bell} title="Reminders" onPress={() => router.push('/notifications')} />
+        <Row icon={BellRing} title="Test reminders" detail="Send one in 10 seconds" onPress={() => router.push('/test-reminders')} />
         <Row icon={HeartPulse} title="Health and safety" onPress={() => router.push('/health')} />
         <Row icon={Salad} title="Food preferences" onPress={() => router.push('/food-preferences')} />
         <Row icon={Database} title="Your data" detail="Back up, restore or erase" onPress={() => router.push('/data')} last />

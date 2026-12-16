@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { Button, Choices, Page, Panel, Row, Section, TimeRow, ToggleRow, Txt } from '../components/ui';
@@ -14,6 +15,7 @@ const KINDS = [['morning', 'Morning motivation'], ['meal', 'Meals'], ['prep', 'G
 
 export default function Notifications() {
   const { s, store, actions, attempt, demo } = useApp();
+  const router = useRouter();
   const now = useNow();
   const p = sel.notificationPrefs(s);
   const [permission, setPermission] = useState<PermissionState>('ask');
@@ -41,6 +43,7 @@ export default function Notifications() {
         <Section gap={0}><ToggleRow title="Keep it private" detail="Lock screen shows only “You have a reminder.”" value={p.discreet} onChange={(discreet) => set({ discreet })} last /></Section>
         <View style={{ height: space.l }} />
       </>}
+      <Section gap={0}><Row title="Test reminders" detail="Send one in 10 seconds" onPress={() => router.push('/test-reminders')} last /></Section>
     </Page>
   );
 }

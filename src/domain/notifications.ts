@@ -138,6 +138,20 @@ export function diffNotifications(pending: { id: string; signature: string | nul
   return { cancel: [...new Set(mine.filter((p) => !keep.has(p.id)).map((p) => p.id))], schedule: desired.filter((n) => !keep.has(n.id)) };
 }
 
+export const TEST_ID = 'test.reminder';
+export const TEST_DELAY_S = 10;
+/** Tests come back sooner than a real snooze, so nobody has to wait around. */
+export const TEST_SNOOZE_S = 60;
+export type TestKind = 'meal' | 'gym' | 'checkin';
+const TEST_COPY: Record<TestKind, string> = { meal: 'Test: dinner’s coming up.', gym: 'Test: gym day.', checkin: 'Test: how did today go?' };
+
+/** A one-off reminder for checking the phone. Null when quiet hours are being tested and would hold it back. */
+export function testReminder(kind: TestKind, now: Date, prefs: NotificationPreferences, quietHours: boolean, seconds = TEST_DELAY_S): { at: Date; body: string; actions: ActionSet } | null {
+  const at = new Date(now.getTime() + seconds * 1000);
+  if (quietHours && inQuietHours(minutesOfDay(at), prefs)) return null;
+  return { at, body: prefs.discreet ? 'You have a reminder.' : TEST_COPY[kind], actions: kind };
+}
+
 /** When a snoozed reminder should come back, or null if that would land in quiet hours or tomorrow. */
 export function snoozeUntil(now: Date, prefs: NotificationPreferences): Date | null {
   const at = new Date(now.getTime() + prefs.snoozeMinutes * 60_000);

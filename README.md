@@ -37,16 +37,25 @@ An installed build has its own icon, works without the computer, and encrypts th
 
 ### iPhone, with EAS
 
-Needs a free Expo account and a **paid Apple Developer membership**.
+Needs a free Expo account and a **paid Apple Developer membership** ($99 a year in the US). Expo's free plan includes 15 iPhone builds a month.
+
+Run these in a normal terminal, because they ask questions:
 
 ```bash
-npx eas-cli@latest login
-npx eas-cli@latest init                                      # once, links the project
-npx eas-cli@latest device:create                             # once, registers your iPhone
+npx eas-cli@latest device:create                            # once per iPhone
 npx eas-cli@latest build --platform ios --profile preview
 ```
 
-Open the link from the finished build on the iPhone to install it. iOS may ask you to turn on Developer Mode in Settings > Privacy & Security.
+1. `device:create` signs in to Apple, then offers ways to register. Choose **Website**, open the link on the iPhone in Safari, and install the profile in Settings.
+2. `build` asks to sign in again and creates the certificate and profile. Pick your iPhone when asked.
+3. When it finishes, open the build link on the iPhone and tap Install.
+4. Turn on **Settings > Privacy & Security > Developer Mode** and restart when asked.
+
+Check the Apple ID before you press Enter. The tool suggests the last one used on this computer, which may belong to another organization.
+
+To update, run `build` again and install over the top. Your data stays. A newly added iPhone needs a new build.
+
+The project belongs to the `brisnit` Expo account. If you fork this, replace `owner` and `extra.eas.projectId` in `app.json`.
 
 ### iPhone, without the paid membership
 
@@ -125,6 +134,7 @@ Expo SDK 58, React Native, TypeScript, Expo Router, SQLite, Reanimated and Lucid
 - **The weight chart** is drawn with `react-native-svg` and D3. Plates and muscle maps are original drawings.
 
 ```bash
+sh scripts/icons.sh            # redraw the icons and splash
 npm run check                  # types, lint and tests
 npx expo-doctor                # dependency and config problems
 npx expo install <package>     # add a library (not npm install)
@@ -132,36 +142,7 @@ npx expo install <package>     # add a library (not npm install)
 
 ## Still to test on a real device
 
-The tests run against a real SQLite database, and the main journeys were walked through in a phone-sized browser. **Nothing has been run on an iPhone, an Android phone or a simulator yet.** Check these before relying on them:
-
-**Reminders**
-- [ ] The permission request appears, and turning it down is handled
-- [ ] Reminders arrive on time with the app closed and the phone locked
-- [ ] Every button works: Done, Remind me later, Skip, Show me another option, Open today's plan
-- [ ] Skip is saved when the app was fully closed
-- [ ] Finishing something cancels its reminder
-- [ ] Quiet hours and Pause today are respected
-- [ ] Times are right after changing time zone
-- [ ] The lock screen shows only the discreet text
-
-**Workouts**
-- [ ] Force-quitting mid-workout brings you back to the same set
-- [ ] The rest timer is right after locking the phone (it vibrates only while the app is open)
-- [ ] The screen stays on during a session
-
-**Data**
-- [ ] An installed build says the database is encrypted under Your data
-- [ ] Export opens the share sheet, and the file restores on a fresh install
-- [ ] Erase returns to onboarding and the data stays gone after a restart
-
-**Feel and accessibility**
-- [ ] Camera and photo picker
-- [ ] Haptics
-- [ ] The keyboard never covers the field you're typing in
-- [ ] VoiceOver and TalkBack through a full workout
-- [ ] The largest text sizes
-- [ ] Sheets, swipe back and the Android back button
-- [ ] Celebrations appear after logging a milestone weight
+The tests run against a real SQLite database, and the main journeys were walked through in a phone-sized browser. **Nothing has been confirmed on an iPhone, an Android phone or a simulator yet.** Work through [the device checklist](docs/device-testing.md) before relying on it.
 
 ## Limits
 

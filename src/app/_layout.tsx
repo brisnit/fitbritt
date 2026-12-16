@@ -8,7 +8,7 @@ import { Redirect, Stack, useRouter, usePathname, type Href } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BrandMark } from '../components/brand';
@@ -36,9 +36,10 @@ export default function RootLayout() {
   );
 }
 
+/** Matches the splash screen, so launch is one steady picture. */
 function Loading() {
   const { c } = useTheme();
-  return <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}><BrandMark size={72} /></View>;
+  return <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}><Image source={require('../../assets/images/splash.png')} style={{ width: 260, height: 260 }} accessibilityLabel="FitBritt. Bit by bit." /></View>;
 }
 
 function Failed({ message, retry, erase }: { message: string; retry: () => void; erase: () => void }) {
