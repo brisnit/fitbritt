@@ -21,18 +21,20 @@ export interface MachineInput { machine: Omit<GymMachine, 'id' | 'createdAt' | '
 
 /** Everything a person can do. Screens call these; no screen touches the database directly. */
 export function createActions(store: Store, clock: Clock = () => new Date()) {
+  // Inside store.write this is current, because writes queue and each one refreshes it. Anything that
+  // decides what to write from it must read it there, or two quick taps work from the same old data.
   const s = () => store.snapshot;
   const iso = () => clock().toISOString();
   const todayKey = () => toKey(clock());
 
-  async function syncMilestones(): Promise<void> {
+  const syncMilestones = () => store.write(async (r) => {
     const snap = s();
     const earned = newlyAchieved(snap.milestones, {
       today: todayKey(), startingKg: sel.profile(snap).startingKg, weights: snap.weights, sessions: snap.sessions,
       weeklyTarget: sel.prefs(snap).workoutDays.length, activeDates: sel.allActiveDates(snap), days: snap.days,
     });
-    if (earned.length) await store.write(async (r) => { for (const m of earned) await r.milestones.put(m); });
-  }
+    for (const m of earned) await r.milestones.put(m);
+  });
 
   const patchDay = async (r: Repos, date: DateKey, patch: Partial<DayState>) =>
     r.days.put({ ...((await r.days.get(date)) ?? emptyDay(date)), ...patch, date });
@@ -64,20 +66,19 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
     return { session, state };
   };
 
-  async function endSession(status: 'finish' | 'stopped', stopReason: string | null, saunaMinutes: number | null) {
+  const endSession = (status: 'finish' | 'stopped', stopReason: string | null, saunaMinutes: number | null) => store.write(async (r) => {
+    if (!sel.activeSession(s())) return; // Already ended, by a second tap or a symptom stop.
     const { session, state } = current();
     const now = clock().getTime();
     // If the app was left open long after the last set, don't count the idle time.
     const lastSet = Math.max(state.startedAt, ...state.items.flatMap((i) => i.done.map((d) => d.at)));
     const end = Math.min(now, lastSet + 20 * 60_000);
-    await store.write(async (r) => {
-      await r.sessions.put({
-        ...session, status: status === 'stopped' ? 'stopped' : sessionOutcome(state), endedAt: new Date(end).toISOString(),
-        minutes: Math.max(1, Math.round((end - state.startedAt) / 60_000)), stopReason, saunaMinutes, state: null,
-      });
-      for (const item of state.items) await saveResult(r, session, item);
+    await r.sessions.put({
+      ...session, status: status === 'stopped' ? 'stopped' : sessionOutcome(state), endedAt: new Date(end).toISOString(),
+      minutes: Math.max(1, Math.round((end - state.startedAt) / 60_000)), stopReason, saunaMinutes, state: null,
     });
-  }
+    for (const item of state.items) await saveResult(r, session, item);
+  });
 
   const actions = {
     /** Safe to call at every launch. Fills in anything missing and never overwrites. */
@@ -166,18 +167,16 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
       await r.plans.put({ id: old?.id ?? newId('mp'), date, slot, mealId });
     }),
     /** "Show me another option": replaces the planned meal and remembers it wasn't the one. */
-    async swapMeal(date: DateKey, slot: MealSlot, exclude: string[] = [], quick = false): Promise<Meal | null> {
+    swapMeal: (date: DateKey, slot: MealSlot, exclude: string[] = [], quick = false): Promise<Meal | null> => store.write(async (r) => {
       const snap = s();
       const old = snap.plans.find((p) => p.date === date && p.slot === slot);
       const skip = [...exclude, ...(old ? [old.mealId] : []), ...snap.plans.filter((p) => p.date === date).map((p) => p.mealId)];
       const [pick] = recommend({ feeling: 'surprise', minutes: quick ? 10 : 30, place: 'home', slot }, sel.allMeals(snap), sel.foodRules(snap), sel.taste(snap, date), { exclude: skip, count: 1 });
       if (!pick) return null;
-      await store.write(async (r) => {
-        if (old) await r.signals.put({ id: newId('sg'), mealId: old.mealId, kind: 'swapped', createdAt: iso() });
-        await r.plans.put({ id: old?.id ?? newId('mp'), date, slot, mealId: pick.meal.id });
-      });
+      if (old) await r.signals.put({ id: newId('sg'), mealId: old.mealId, kind: 'swapped', createdAt: iso() });
+      await r.plans.put({ id: old?.id ?? newId('mp'), date, slot, mealId: pick.meal.id });
       return pick.meal;
-    },
+    }),
     toggleFavorite: (mealId: string) => store.write(async (r) => {
       if (await r.favorites.get(mealId)) await r.favorites.remove(mealId);
       else await r.favorites.put({ mealId, createdAt: `${todayKey()}T${clock().toTimeString().slice(0, 8)}` });
@@ -198,7 +197,7 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
       for (const p of await r.mealIngredients.all({ where: { mealId: id } })) await r.mealIngredients.remove(p.id);
     }),
 
-    async planMeals(start: DateKey, days = 7, replace = false) {
+    planMeals: (start: DateKey, days = 7, replace = false) => store.write(async (r) => {
       const snap = s();
       const end = addDays(start, days - 1);
       const inRange = snap.plans.filter((p) => p.date >= start && p.date <= end);
@@ -208,29 +207,25 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
         start, days, meals: sel.allMeals(snap), rules: sel.foodRules(snap), taste: sel.taste(snap, start),
         simple: sel.simplerWeek(snap, start), existing: keep, newId: () => newId('mp'),
       });
-      await store.write(async (r) => {
-        for (const p of inRange) if (!keep.includes(p)) await r.plans.remove(p.id);
-        for (const p of fresh) await r.plans.put(p);
-      });
-    },
+      for (const p of inRange) if (!keep.includes(p)) await r.plans.remove(p.id);
+      for (const p of fresh) await r.plans.put(p);
+    }),
 
     // ── Groceries ────────────────────────────────────────────────────────
-    async buildGroceries(week: DateKey) {
+    buildGroceries: (week: DateKey) => store.write(async (r) => {
       const snap = s();
       const start = weekStart(week);
       const days = weekDays(start);
       const from = todayKey() > start && todayKey() <= days[6] ? todayKey() : start;
       const ids = snap.plans.filter((p) => p.date >= from && p.date <= days[6]).map((p) => p.mealId);
-      await store.write(async (r) => {
-        const list = (await r.groceryLists.first({ where: { weekStart: start } })) ?? { id: newId('gl'), weekStart: start, createdAt: iso() };
-        await r.groceryLists.put(list);
-        const existing = await r.groceryItems.all({ where: { listId: list.id } });
-        const next = mergeGroceries(list.id, existing, groceryNeeds(ids, sel.allMeals(snap)), () => newId('gi'));
-        const ids2 = new Set(next.map((x) => x.id));
-        for (const x of existing) if (!ids2.has(x.id)) await r.groceryItems.remove(x.id);
-        for (const x of next) await r.groceryItems.put(x);
-      });
-    },
+      const list = (await r.groceryLists.first({ where: { weekStart: start } })) ?? { id: newId('gl'), weekStart: start, createdAt: iso() };
+      await r.groceryLists.put(list);
+      const existing = await r.groceryItems.all({ where: { listId: list.id } });
+      const next = mergeGroceries(list.id, existing, groceryNeeds(ids, sel.allMeals(snap)), () => newId('gi'));
+      const ids2 = new Set(next.map((x) => x.id));
+      for (const x of existing) if (!ids2.has(x.id)) await r.groceryItems.remove(x.id);
+      for (const x of next) await r.groceryItems.put(x);
+    }),
     updateGroceryItem: (item: GroceryItem, patch: Partial<GroceryItem>) => store.write((r) => r.groceryItems.put({ ...item, ...patch })),
     addGroceryItem: (week: DateKey, name: string, section: Section) => store.write(async (r) => {
       if (!name.trim()) return;
@@ -292,7 +287,7 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
     saveTemplate: (t: WorkoutTemplate) => store.write((r) => r.templates.put(t)),
 
     // ── Workouts ─────────────────────────────────────────────────────────
-    async startWorkout(mode: 'full' | 'short', templateId?: string) {
+    startWorkout: (mode: 'full' | 'short', templateId?: string) => store.write(async (r) => {
       const snap = s();
       const g = sel.gate(snap);
       if (g.mode !== 'open') throw new Error(g.body);
@@ -306,39 +301,37 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
       });
       const now = clock().getTime();
       const warmup = mode === 'short' ? 5 : sel.prefs(snap).warmupMinutes;
-      await store.write((r) => r.sessions.put({
+      await r.sessions.put({
         id: newId('s'), date: todayKey(), templateId: t.id, name: `${t.name}: ${t.focus}`, mode, status: 'active', startedAt: iso(), endedAt: null,
         minutes: null, stopReason: null, saunaMinutes: null, state: JSON.stringify(createSession(items, now, warmup)),
-      }));
-    },
+      });
+    }),
     /** Applies one change and saves the whole session in the same transaction. */
-    async dispatch(event: SessionEvent) {
+    dispatch: (event: SessionEvent) => store.write(async (r) => {
       const { session, state } = current();
       const next = reduce(state, event);
       if (next === state) return;
       const before = state.items[state.index];
-      await store.write(async (r) => {
-        await r.sessions.put({ ...session, state: JSON.stringify(next) });
-        const item = next.items[state.index];
-        const setId = (n: number) => `${session.id}:${before.exerciseId}:${n}`;
-        if (event.type === 'complete-set') {
-          const n = item.done.length;
-          const set = item.done[n - 1];
-          await r.sets.put({
-            id: setId(n), sessionId: session.id, exerciseId: item.exerciseId, machineId: item.machineId, setIndex: n, plannedReps: item.reps,
-            reps: set.reps, load: set.load, unit: item.unit, completedAt: new Date(set.at).toISOString(),
-          });
-        }
-        if (event.type === 'undo-set') await r.sets.remove(setId(before.done.length));
-        if (['feedback', 'skip', 'swap'].includes(event.type)) await saveResult(r, session, next.items.find((x) => x.exerciseId === before.exerciseId) ?? before);
-        // A weight becomes the working weight only after it was lifted and felt fine.
-        const lifted = before.done.at(-1)?.load;
-        if (event.type === 'feedback' && before.machineId && lifted && (event.feel === 'easy' || event.feel === 'comfortable')) {
-          const last = latestWorking(await r.workingWeights.all({ where: { machineId: before.machineId } }), before.machineId);
-          await confirmWorking(r, before.machineId, lifted, before.unit, !last ? 'self' : lifted > last.load ? 'increase' : 'decrease');
-        }
-      });
-    },
+      await r.sessions.put({ ...session, state: JSON.stringify(next) });
+      const item = next.items[state.index];
+      const setId = (n: number) => `${session.id}:${before.exerciseId}:${n}`;
+      if (event.type === 'complete-set') {
+        const n = item.done.length;
+        const set = item.done[n - 1];
+        await r.sets.put({
+          id: setId(n), sessionId: session.id, exerciseId: item.exerciseId, machineId: item.machineId, setIndex: n, plannedReps: item.reps,
+          reps: set.reps, load: set.load, unit: item.unit, completedAt: new Date(set.at).toISOString(),
+        });
+      }
+      if (event.type === 'undo-set') await r.sets.remove(setId(before.done.length));
+      if (['feedback', 'skip', 'swap'].includes(event.type)) await saveResult(r, session, next.items.find((x) => x.exerciseId === before.exerciseId) ?? before);
+      // A weight becomes the working weight only after it was lifted and felt fine.
+      const lifted = before.done.at(-1)?.load;
+      if (event.type === 'feedback' && before.machineId && lifted && (event.feel === 'easy' || event.feel === 'comfortable')) {
+        const last = latestWorking(await r.workingWeights.all({ where: { machineId: before.machineId } }), before.machineId);
+        await confirmWorking(r, before.machineId, lifted, before.unit, !last ? 'self' : lifted > last.load ? 'increase' : 'decrease');
+      }
+    }),
     async finishWorkout(saunaMinutes: number | null = null) {
       await endSession('finish', null, saunaMinutes);
       await syncMilestones();

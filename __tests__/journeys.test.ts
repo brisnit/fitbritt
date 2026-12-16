@@ -34,6 +34,16 @@ describe('database', () => {
     await a.actions.toggleFavorite('tuna-melt');
     expect(a.s.favorites).toHaveLength(1);
   });
+  it('survives double taps and overlapping work', async () => {
+    const a = await setup('2026-01-05T09:00:00');
+    await Promise.all([a.actions.planMeals('2026-01-05', 1), a.actions.planMeals('2026-01-05', 7), a.actions.planMeals('2026-01-05', 7)]);
+    expect(a.s.plans).toHaveLength(21);
+    await Promise.all([a.actions.startWorkout('full'), a.actions.startWorkout('full')]);
+    expect(a.s.sessions).toHaveLength(1);
+    await Promise.all([a.actions.dispatch({ type: 'skip' }), a.actions.dispatch({ type: 'skip' })]);
+    await Promise.all([a.actions.finishWorkout(), a.actions.finishWorkout()]);
+    expect(a.s.sessions.filter((x) => x.status !== 'active')).toHaveLength(1);
+  });
   it('queues writes made at the same moment', async () => {
     const a = await setup();
     await Promise.all(Array.from({ length: 20 }, (_, i) => a.actions.logMeal({ slot: 'snack', mealId: null, label: `Snack ${i}` })));

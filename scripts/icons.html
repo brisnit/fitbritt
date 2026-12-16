@@ -1,0 +1,6 @@
+<!doctype html><body style="margin:0"><script>
+// Draws the app icons from the same six-bit symbol used in src/components/brand.tsx.
+const q = new URLSearchParams(location.search), size = +q.get('size'), scale = +q.get('scale'), bg = q.get('bg'), mono = q.get('mono');
+const bits = [[0,2],[1,2],[1,1],[2,2],[2,1],[2,0]], B = 28, G = 6, F = B*3+G*2, u = size*scale/F, o = (size-F*u)/2;
+document.body.innerHTML = `<svg width="${size}" height="${size}" style="display:block">${bg ? `<rect width="100%" height="100%" fill="#${bg}"/>` : ''}${bits.map(([x,y],i)=>`<rect x="${o+x*(B+G)*u}" y="${o+y*(B+G)*u}" width="${B*u}" height="${B*u}" rx="${3*u}" fill="${i===5&&!mono?'#C5F467':mono?'#FFFFFF':'#F7F8F4'}"/>`).join('')}</svg>`;
+</script>

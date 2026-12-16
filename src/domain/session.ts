@@ -69,6 +69,7 @@ export function reduce(s: SessionState, e: SessionEvent): SessionState {
       return s.phase === 'warmup' ? { ...s, phase: s.items.length ? 'lift' : 'cooldown', warmupEndsAt: null } : s;
     case 'complete-set': {
       if (s.phase !== 'lift' || item.status !== 'pending' || (item.needsLoad && item.load === null)) return s;
+      if (item.done.length && Math.abs(e.now - item.done[item.done.length - 1].at) < 1000) return s; // A double tap isn't two sets.
       const done = [...item.done, { reps: e.reps ?? item.reps, load: item.load, at: e.now }];
       const finished = done.length >= item.sets;
       return {
