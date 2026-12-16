@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "FitBritt",
+    "slug": "fitbritt",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "fitbritt",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#101210",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.brisnit.fitbritt",
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "com.brisnit.fitbritt",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#101210",
+        "foregroundImage": "./assets/images/adaptive-foreground.png",
+        "monochromeImage": "./assets/images/adaptive-monochrome.png"
+      }
+    },
+    "web": { "output": "single", "bundler": "metro", "favicon": "./assets/images/favicon.png" },
+    "plugins": [
+      "expo-router",
+      ["expo-splash-screen", { "backgroundColor": "#101210", "image": "./assets/images/splash.png", "imageWidth": 120 }],
+      ["expo-sqlite", { "ios": { "useSQLCipher": true }, "android": { "useSQLCipher": true } }],
+      ["expo-notifications", { "icon": "./assets/images/notification.png", "color": "#C5F467" }],
+      ["expo-secure-store", { "configureAndroidBackup": true, "faceIDPermission": false }],
+      ["expo-image-picker", {
+        "photosPermission": "FitBritt uses photos you pick for progress, meals and gym machines. They stay on this phone.",
+        "cameraPermission": "FitBritt uses the camera for progress, meal and gym machine photos. They stay on this phone.",
+        "microphonePermission": false
+      }],
+      "expo-sharing"
+    ],
+    "experiments": { "typedRoutes": false, "reactCompiler": true }
+  }
+}

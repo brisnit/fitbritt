@@ -1,0 +1,145 @@
+import type { Driver, SqlValue } from './driver';
+import { migrate } from './migrations';
+import { ALL_TABLES, snake, type TableDef } from './schema';
+
+type Tables = typeof ALL_TABLES;
+type RowOf<D> = D extends TableDef<infer R> ? R : never;
+
+/** Filters are equality, or an inclusive range for dates. */
+export type Where<R> = { [K in keyof R]?: R[K] | { from?: R[K]; to?: R[K] } };
+export interface Query<R> { where?: Where<R>; orderBy?: keyof R & string; desc?: boolean; limit?: number }
+
+export class Repository<R> {
+  constructor(private driver: Driver, private def: TableDef<R>) {}
+
+  private col = (k: string) => `"${snake(k)}"`;
+
+  private encode(key: keyof R, value: unknown): SqlValue {
+    if (value === undefined || value === null) return null;
+    const codec = this.def.columns[key];
+    if (codec === 'bool') return value ? 1 : 0;
+    if (codec === 'json') return JSON.stringify(value);
+    if (codec === 'num') {
+      if (!Number.isFinite(value)) throw new Error(`${this.def.name}.${String(key)} must be a number`);
+      return value as number;
+    }
+    return String(value);
+  }
+
+  private decode(raw: Record<string, SqlValue>): R {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(this.def.columns) as (keyof R & string)[]) {
+      const value = raw[snake(key)];
+      const codec = this.def.columns[key];
+      out[key] = value === null ? null : codec === 'bool' ? value === 1 : codec === 'json' ? JSON.parse(value as string) : value;
+    }
+    return out as R;
+  }
+
+  async all(q: Query<R> = {}): Promise<R[]> {
+    const clauses: string[] = [];
+    const params: SqlValue[] = [];
+    for (const key of Object.keys(q.where ?? {}) as (keyof R & string)[]) {
+      const cond = q.where![key];
+      if (cond === undefined) continue;
+      if (cond !== null && typeof cond === 'object' && !Array.isArray(cond)) {
+        const { from, to } = cond as { from?: unknown; to?: unknown };
+        if (from !== undefined) { clauses.push(`${this.col(key)} >= ?`); params.push(this.encode(key, from)); }
+        if (to !== undefined) { clauses.push(`${this.col(key)} <= ?`); params.push(this.encode(key, to)); }
+      } else if (cond === null) clauses.push(`${this.col(key)} IS NULL`);
+      else { clauses.push(`${this.col(key)} = ?`); params.push(this.encode(key, cond)); }
+    }
+    const where = clauses.length ? ` WHERE ${clauses.join(' AND ')}` : '';
+    const order = q.orderBy ? ` ORDER BY ${this.col(q.orderBy)}${q.desc ? ' DESC' : ''}, rowid${q.desc ? ' DESC' : ''}` : '';
+    const limit = q.limit ? ` LIMIT ${Math.floor(q.limit)}` : '';
+    const rows = await this.driver.all<Record<string, SqlValue>>(`SELECT * FROM ${this.def.name}${where}${order}${limit}`, params);
+    return rows.map((r) => this.decode(r));
+  }
+
+  async first(q: Query<R> = {}): Promise<R | null> {
+    return (await this.all({ ...q, limit: 1 }))[0] ?? null;
+  }
+
+  get(id: string): Promise<R | null> {
+    return this.first({ where: { [this.def.key]: id } as Where<R> });
+  }
+
+  /** Insert, or update in place when the key already exists. Call inside Store.write. */
+  async put(row: R): Promise<void> {
+    const keys = Object.keys(this.def.columns) as (keyof R & string)[];
+    const cols = keys.map(this.col);
+    const updates = cols.filter((c) => c !== this.col(this.def.key)).map((c) => `${c} = excluded.${c}`);
+    await this.driver.run(
+      `INSERT INTO ${this.def.name} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})
+       ON CONFLICT (${this.col(this.def.key)}) DO UPDATE SET ${updates.join(', ')}`,
+      keys.map((k) => this.encode(k, row[k])),
+    );
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.driver.run(`DELETE FROM ${this.def.name} WHERE ${this.col(this.def.key)} = ?`, [id]);
+  }
+
+  async clear(): Promise<void> {
+    await this.driver.run(`DELETE FROM ${this.def.name}`);
+  }
+}
+
+export type Repos = { [K in keyof Tables]: Repository<RowOf<Tables[K]>> };
+export type ReadRepos = { [K in keyof Repos]: Pick<Repos[K], 'all' | 'first' | 'get'> };
+
+export class Store {
+  private repos: Repos;
+  private queue: Promise<unknown> = Promise.resolve();
+  private listeners = new Set<() => void>();
+  /** Increases after each committed write, so screens know to re-read. */
+  version = 0;
+
+  private constructor(private driver: Driver) {
+    this.repos = Object.fromEntries(
+      Object.entries(ALL_TABLES).map(([name, def]) => [name, new Repository(driver, def as unknown as TableDef<unknown>)]),
+    ) as unknown as Repos;
+  }
+
+  static async open(driver: Driver): Promise<Store> {
+    await migrate(driver);
+    return new Store(driver);
+  }
+
+  get read(): ReadRepos { return this.repos; }
+
+  /** Runs one atomic transaction. Writes queue, so they can never interleave. Don't nest. */
+  write<T>(fn: (repos: Repos) => Promise<T>): Promise<T> {
+    const task = this.queue.then(async () => {
+      await this.driver.exec('BEGIN IMMEDIATE');
+      try {
+        const result = await fn(this.repos);
+        await this.driver.exec('COMMIT');
+        this.version++;
+        this.listeners.forEach((l) => l());
+        return result;
+      } catch (error) {
+        await this.driver.exec('ROLLBACK');
+        throw error;
+      }
+    });
+    this.queue = task.catch(() => undefined);
+    return task;
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  };
+
+  async close(): Promise<void> {
+    await this.queue;
+    await this.driver.close();
+  }
+}
+
+let counter = 0;
+export function newId(prefix = 'r'): string {
+  counter = (counter + 1) % 46656;
+  return `${prefix}_${Date.now().toString(36)}${counter.toString(36).padStart(3, '0')}${Math.random().toString(36).slice(2, 7)}`;
+}

@@ -1,0 +1,270 @@
+import type { DateKey } from './dates';
+
+export type Units = 'imperial' | 'metric';
+export type LoadUnit = 'lb' | 'kg';
+export type ThemeMode = 'system' | 'dark' | 'light';
+
+// ── Profile ──────────────────────────────────────────────────────────────
+export interface UserProfile {
+  firstName: string;
+  age: number | null;
+  ageRecordedOn: DateKey | null;
+  heightCm: number | null;
+  startingKg: number | null;
+  goalKg: number | null;
+  onboardedAt: string | null;
+}
+
+export interface UserPreferences {
+  units: Units;
+  theme: ThemeMode;
+  hideWeight: boolean;
+  /** 0 = Sunday … 6 = Saturday */
+  workoutDays: number[];
+  workoutTime: number;
+  wakeTime: number;
+  bedTime: number;
+  breakfastTime: number;
+  lunchTime: number;
+  dinnerTime: number;
+  sweetTime: number;
+  afternoonTime: number;
+  eveningTime: number;
+  foodLikes: string[];
+  foodDislikes: string[];
+  equipment: string[];
+  gymName: string;
+  haptics: boolean;
+  warmupMinutes: number;
+}
+
+export type Allergen =
+  | 'dairy' | 'egg' | 'fish' | 'shellfish' | 'peanut' | 'tree nut' | 'soy' | 'wheat' | 'sesame';
+export type DietNeed =
+  | 'vegetarian' | 'pescatarian' | 'no pork' | 'gluten-free' | 'dairy-free' | 'lower-sodium' | 'lower-sugar';
+export type Joint = 'knee' | 'hip' | 'back' | 'shoulder' | 'elbow' | 'wrist' | 'ankle';
+export type Clearance = 'cleared' | 'cleared_with_limits' | 'not_yet' | 'unsure';
+
+export interface HealthRestrictions {
+  heartCondition: boolean;
+  dizziness: boolean;
+  medicationLimits: boolean;
+  recentEvent: boolean;
+  joints: Joint[];
+  clearance: Clearance;
+  /** Personal choice: track gym visits with no exercise recommendations at all. */
+  trackOnly: boolean;
+  /** Exercises a clinician has ruled out. */
+  blockedExercises: string[];
+  clinicianNotes: string;
+  /** Clinician or trainer allows load reviews after comfortable sessions. */
+  progressionApproved: boolean;
+  saunaCleared: boolean;
+  saunaMinutes: number;
+  allergens: Allergen[];
+  customAllergies: string[];
+  dietNeeds: DietNeed[];
+}
+
+// ── Body ─────────────────────────────────────────────────────────────────
+export interface WeightEntry { id: string; date: DateKey; loggedAt: string; kg: number; note: string }
+export interface BodyMeasurement { id: string; date: DateKey; site: string; cm: number }
+export interface ProgressPhoto { id: string; date: DateKey; file: string; note: string }
+
+// ── Workout ──────────────────────────────────────────────────────────────
+export type Muscle =
+  | 'chest' | 'upper back' | 'lats' | 'shoulders' | 'biceps' | 'triceps' | 'core'
+  | 'glutes' | 'quads' | 'hamstrings' | 'outer hips' | 'inner thighs' | 'calves';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  region: 'upper' | 'lower' | 'core';
+  primary: Muscle[];
+  secondary: Muscle[];
+  equipment: string;
+  seated: boolean;
+  /** Joints that carry meaningful work, used for suitability checks. */
+  joints: Joint[];
+  machine: string;
+  setup: string[];
+  seat: string;
+  cues: string[];
+  breathing: string;
+  mistakes: string[];
+  alternatives: string[];
+  capacity: string;
+  safety: string[];
+}
+
+export interface TemplateItem { exerciseId: string; sets: number; reps: number; restSec: number }
+export interface WorkoutTemplate { id: string; name: string; focus: string; position: number; items: TemplateItem[] }
+
+export interface GymMachine {
+  id: string;
+  exerciseId: string;
+  name: string;
+  gym: string;
+  manufacturer: string;
+  identifier: string;
+  notes: string;
+  photo: string | null;
+  createdAt: string;
+  archived: boolean;
+}
+
+export interface MachineSettings {
+  machineId: string;
+  seat: string;
+  pin: string;
+  unit: LoadUnit;
+  /** Gap between plates. Zero or null means it isn't known, so nothing is ever suggested. */
+  increment: number | null;
+  /** Exact loads printed on the stack, when the gaps are uneven. Wins over increment. */
+  availableLoads: number[];
+  recommendedLoad: number | null;
+  approvedSets: number | null;
+  approvedReps: number | null;
+  /** Waiting on a trainer or clinician before any load is planned. */
+  needsHelp: boolean;
+}
+
+export type WeightSource = 'self' | 'professional' | 'increase' | 'decrease';
+export interface WorkingWeight { id: string; machineId: string; load: number; unit: LoadUnit; source: WeightSource; confirmedAt: string }
+
+export type Feel = 'easy' | 'comfortable' | 'difficult' | 'painful';
+export type SessionStatus = 'active' | 'completed' | 'partial' | 'stopped';
+
+export interface WorkoutSession {
+  id: string;
+  date: DateKey;
+  templateId: string | null;
+  name: string;
+  mode: 'full' | 'short' | 'visit';
+  status: SessionStatus;
+  startedAt: string;
+  endedAt: string | null;
+  minutes: number | null;
+  stopReason: string | null;
+  saunaMinutes: number | null;
+  state: string | null;
+}
+
+export interface ExerciseSet {
+  id: string;
+  sessionId: string;
+  exerciseId: string;
+  machineId: string | null;
+  setIndex: number;
+  plannedReps: number;
+  reps: number;
+  load: number | null;
+  unit: LoadUnit;
+  completedAt: string;
+}
+
+export interface ExerciseResult {
+  id: string;
+  sessionId: string;
+  exerciseId: string;
+  machineId: string | null;
+  date: DateKey;
+  plannedSets: number;
+  completedSets: number;
+  load: number | null;
+  unit: LoadUnit;
+  feel: Feel | null;
+  skipped: boolean;
+}
+
+export interface WorkoutMove { id: string; fromDate: DateKey; toDate: DateKey | null }
+export interface SafetyHold { id: string; symptom: string; startedAt: string; clearedAt: string | null }
+
+// ── Food ─────────────────────────────────────────────────────────────────
+export type Section = 'Produce' | 'Protein' | 'Dairy' | 'Pantry' | 'Frozen' | 'Snacks' | 'Desserts';
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'sweet';
+export type Mood = 'savory' | 'sweet' | 'filling' | 'light';
+export type Place = 'home' | 'work' | 'restaurant' | 'drive-through' | 'grocery store';
+export type MealTag = 'quick' | 'no-cook' | 'restaurant' | 'budget' | 'convenience';
+export type PortionKind = 'veg' | 'protein' | 'starch' | 'fat' | 'fruit' | 'treat';
+
+export interface MealIngredient { id: string; qty: number; unit: string }
+export interface Portion { kind: PortionKind; label: string }
+
+export interface Meal {
+  id: string;
+  name: string;
+  slots: MealSlot[];
+  minutes: number;
+  moods: Mood[];
+  places: Place[];
+  tags: MealTag[];
+  ingredients: MealIngredient[];
+  portions: Portion[];
+  steps: string[];
+  swaps: string[];
+  /** Bought ready to eat: checked for allergens but never added to groceries. */
+  eatOut?: boolean;
+  custom?: boolean;
+  photo?: string | null;
+}
+
+export interface MealPlan { id: string; date: DateKey; slot: MealSlot; mealId: string }
+export type Fullness = 'hungry' | 'satisfied' | 'full';
+export type MealLogKind = 'planned' | 'other' | 'skipped';
+export interface MealLog {
+  id: string; date: DateKey; slot: MealSlot; mealId: string | null; label: string;
+  kind: MealLogKind; fullness: Fullness | null; loggedAt: string;
+}
+export interface FavoriteMeal { mealId: string; createdAt: string }
+export interface MealSignal { id: string; mealId: string; kind: 'swapped'; createdAt: string }
+export interface GroceryList { id: string; weekStart: DateKey; createdAt: string }
+export interface GroceryItem {
+  id: string; listId: string; ingredientId: string | null; name: string; section: Section;
+  qty: number | null; unit: string; checked: boolean; have: boolean; manual: boolean; removed: boolean;
+}
+
+// ── Daily life ───────────────────────────────────────────────────────────
+export type CheckInKind = 'morning' | 'afternoon' | 'evening';
+export type MoodLevel = 'good' | 'okay' | 'low' | 'rough';
+export interface DailyCheckIn { id: string; date: DateKey; kind: CheckInKind; note: string; createdAt: string }
+export interface MoodEntry { id: string; date: DateKey; mood: MoodLevel; source: string; createdAt: string }
+
+/** Anything that only applies to one date. Tomorrow has no row, so tomorrow is always normal. */
+export interface DayState {
+  date: DateKey;
+  rough: boolean;
+  simplified: boolean;
+  notifications: 'normal' | 'reduced' | 'paused';
+  focus: string | null;
+  skippedItems: string[];
+}
+
+// ── Notifications ────────────────────────────────────────────────────────
+export type NotificationCategory =
+  | 'morning' | 'prep' | 'meal' | 'gym' | 'movement' | 'evening' | 'weight' | 'grocery' | 'bedtime' | 'return';
+export type Frequency = 'gentle' | 'steady' | 'full';
+export interface NotificationPreferences {
+  enabled: boolean;
+  frequency: Frequency;
+  categories: Record<Exclude<NotificationCategory, 'return'>, boolean>;
+  quietStart: number;
+  quietEnd: number;
+  snoozeMinutes: number;
+  discreet: boolean;
+}
+export interface NotificationRecord {
+  id: string; date: DateKey; category: NotificationCategory; itemId: string | null;
+  fireAt: string; status: 'scheduled' | 'done' | 'skipped' | 'snoozed' | 'cancelled';
+}
+
+// ── Reflection ───────────────────────────────────────────────────────────
+export interface Milestone {
+  id: string; kind: 'weight-loss' | 'weight-target' | 'workouts' | 'week' | 'month' | 'return' | 'personal';
+  title: string; targetKg: number | null; achievedOn: DateKey | null; celebrated: boolean; userDefined: boolean;
+}
+export type WeekFeeling = 'great' | 'good' | 'difficult' | 'overwhelming';
+export interface WeeklyReview {
+  weekStart: DateKey; summary: string; feeling: WeekFeeling | null; simplifyNext: boolean; createdAt: string;
+}
+export interface CoachingMessage { id: string; role: 'coach' | 'me'; text: string; topic: string; createdAt: string }
