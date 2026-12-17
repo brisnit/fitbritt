@@ -1,7 +1,7 @@
 import { del, get, put } from '@vercel/blob';
 import { send as enqueue } from '@vercel/queue';
-import webpush from 'web-push';
-import type { Deps, Plan } from './push';
+import { sendNotification } from 'web-push';
+import type { Deps, Plan } from './push.js';
 
 export const TOPIC = 'reminders';
 const path = (device: string) => `devices/${device}.json`;
@@ -24,7 +24,7 @@ export const deps: Deps = {
   },
   send: async (to, payload) => {
     try {
-      const r = await webpush.sendNotification(to, payload, {
+      const r = await sendNotification(to, payload, {
         TTL: 1800, urgency: 'high', timeout: 10_000,
         vapidDetails: { subject: env.VAPID_SUBJECT!, publicKey: env.VAPID_PUBLIC_KEY!, privateKey: env.VAPID_PRIVATE_KEY! },
       });
