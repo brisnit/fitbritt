@@ -1,11 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 import { Camera, Image as ImageIcon } from 'lucide-react-native';
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { Photo } from '../components/photo';
 import { Button, Choices, Field, LinkText, Page, Section, Txt, goBack } from '../components/ui';
 import type { LoadUnit, WeightSource } from '../domain/types';
-import { deletePhotoFile, photoUri, pickPhoto } from '../services/photos';
+import { deletePhotoFile, pickPhoto } from '../services/photos';
 import { confirm, useApp } from '../state/app';
 import * as sel from '../state/selectors';
 import { radius, space } from '../theme';
@@ -86,7 +86,7 @@ export default function MachineForm() {
             <View style={{ flex: 1 }}><Field label="Approved reps" value={f.reps} onChangeText={set('reps')} keyboardType="number-pad" maxLength={2} /></View>
           </View>
           <Field label="Notes" value={f.notes} onChangeText={set('notes')} multiline />
-          {photo && <Image source={photoUri(photo)} style={{ height: 200, borderRadius: radius.m }} contentFit="cover" accessibilityLabel="Photo of this machine" />}
+          {photo && <Photo name={photo} style={{ height: 200, borderRadius: radius.m }} accessibilityLabel="Photo of this machine" />}
           <View style={{ flexDirection: 'row', gap: space.s }}>
             <Button style={{ flex: 1 }} kind="secondary" icon={Camera} title="Take photo" onPress={() => take('camera')} />
             <Button style={{ flex: 1 }} kind="secondary" icon={ImageIcon} title="Choose" onPress={() => take('library')} />

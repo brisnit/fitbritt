@@ -1,5 +1,6 @@
 import { MIGRATIONS } from './migrations';
 import { ALL_TABLES } from './schema';
+import { upgradeRows } from './upgrade';
 import type { Repository, Snapshot, Store } from './store';
 
 export interface Backup {
@@ -21,9 +22,7 @@ export function parseBackup(text: string): Backup {
   if (data.schema > MIGRATIONS.length) throw new Error('This backup is from a newer version of FitBritt. Update the app, then try again.');
   for (const rows of Object.values(data.tables)) if (!Array.isArray(rows)) throw new Error('This backup is damaged, so nothing was changed.');
   for (const name of Object.keys(data.photos ?? {})) if (!/^[\w-]+\.(jpe?g|png|heic|webp)$/i.test(name)) throw new Error('This backup is damaged, so nothing was changed.');
-  // Backups from before the weekly target was its own setting, when it was the number of gym days.
-  const preferences = (data.tables.preferences as { workoutDays?: number[]; weeklyTarget?: number }[] | undefined)?.map((p) => ({ ...p, weeklyTarget: p.weeklyTarget ?? p.workoutDays?.length ?? 3 }));
-  return { ...data, tables: { ...data.tables, ...(preferences && { preferences }) }, photos: data.photos ?? {} };
+  return { ...data, tables: upgradeRows(data.tables, data.schema), photos: data.photos ?? {} };
 }
 
 /** Replaces everything in one transaction. If any row is bad, the current data stays exactly as it was. */
@@ -33,3 +32,8 @@ export function restoreBackup(store: Store, backup: Backup): Promise<void> {
     for (const name of NAMES) for (const row of backup.tables[name] ?? []) await (repos[name] as unknown as Repository<unknown>).put(row);
   });
 }
+
+/** Every photo the data points to. */
+export const photoNames = (s: Snapshot): string[] => [
+  ...s.photos.map((p) => p.file), ...s.machines.map((m) => m.photo), ...s.meals.map((m) => m.data.photo),
+].filter((n): n is string => !!n);

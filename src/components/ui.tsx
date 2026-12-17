@@ -113,7 +113,13 @@ export function ToggleRow({ title, detail, value, onChange, last }: { title: str
   const { c } = useTheme();
   return (
     <Row title={title} detail={detail} last={last} right={
-      <Switch accessibilityLabel={title} value={value} onValueChange={(v) => { haptic('select'); onChange(v); }} trackColor={{ true: c.accent, false: c.raised }} thumbColor={value ? '#101210' : c.muted} ios_backgroundColor={c.raised} {...(Platform.OS === 'web' && ({ activeThumbColor: '#101210' } as object))} />
+      Platform.OS === 'web' ? (
+        // The browser version of Switch draws its knob wider than the track, which looks clipped in these colors.
+        <Pressable role="switch" aria-label={title} aria-checked={value} onPress={() => onChange(!value)} hitSlop={10}
+          style={{ width: 56, height: 34, borderRadius: radius.full, padding: 4, alignItems: value ? 'flex-end' : 'flex-start', backgroundColor: value ? c.accent : c.raised }}>
+          <View style={{ width: 26, height: 26, borderRadius: radius.full, backgroundColor: value ? c.onAccent : c.muted }} />
+        </Pressable>
+      ) : <Switch accessibilityLabel={title} value={value} onValueChange={(v) => { haptic('select'); onChange(v); }} trackColor={{ true: c.accent, false: c.raised }} thumbColor={value ? '#101210' : c.muted} ios_backgroundColor={c.raised} />
     } />
   );
 }

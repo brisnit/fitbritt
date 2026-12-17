@@ -1,5 +1,26 @@
 # iPhone checklist
 
+## Web app on the Home Screen
+
+About 10 minutes. Nothing here has been confirmed on a real iPhone yet.
+
+- [ ] After Add to Home Screen, the icon is right and it opens full screen, with no Safari bars
+- [ ] The opening picture is black with the FitBritt mark, with no white flash
+- [ ] The clock and battery are readable in dark and light, and nothing sits under them
+- [ ] The bottom tabs sit just above the home bar, with no gap below them
+- [ ] Restore from a backup brings in your Expo Go file
+- [ ] Log a weight, swipe the app closed, reopen. It's still there
+- [ ] Restart the phone and reopen. It's still there
+- [ ] In Airplane Mode with Wi-Fi off, close and reopen. It opens and saves
+- [ ] Export a backup offers Save to Files
+- [ ] The keyboard never covers the field you're typing in or the Save button, and the page goes back to normal afterwards
+- [ ] Take a progress photo. It's still there after reopening
+- [ ] The screen stays on during a workout
+- [ ] Your data says "Protected from automatic clearing: Yes". If it says Not promised, back up weekly
+- [ ] If reminders are switched on: a test arrives with the phone locked, and tapping it opens its buttons
+
+## Installed app
+
 For the installed `preview` build, not Expo Go. Allow about 30 minutes, plus one gym session. Nothing here has been confirmed on a phone yet.
 
 Start with **Before the gym**. Those are the ones that could cost you data or a workout.

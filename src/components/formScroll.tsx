@@ -14,7 +14,19 @@ export const FormContext = createContext<Form | null>(null);
 function useKeyboardHeight(bottomInset: number): number {
   const [height, setHeight] = useState(0);
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web') {
+      // Safari slides the whole page up instead of making room. Make room here, and put the page back.
+      const view = window.visualViewport;
+      if (!view) return;
+      const fit = () => {
+        const covered = view.scale > 1.01 ? 0 : window.innerHeight - view.height; // Zoomed in isn't a keyboard.
+        const open = covered > 120;
+        setHeight(open ? covered : 0);
+        if (open && view.offsetTop > 0) window.scrollTo(0, 0);
+      };
+      view.addEventListener('resize', fit);
+      return () => view.removeEventListener('resize', fit);
+    }
     const ios = Platform.OS === 'ios';
     const move = (to: number, duration: number) => {
       if (ios && duration > 10) LayoutAnimation.configureNext({ duration, update: { duration, type: 'keyboard' } });

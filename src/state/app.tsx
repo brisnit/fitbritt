@@ -1,14 +1,16 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Alert, AppState, Platform } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import type { Snapshot, Store } from '../data/store';
 import { seedDemo } from '../data/demo';
 import { deleteKey, deleteStore, isDemo, openStore, setDemoFlag } from '../services/database';
 import { clearExports } from '../services/files';
 import { setHaptics } from '../services/haptics';
-import { setupNotifications, syncNotifications } from '../services/notifications';
+import { forgetReminders, setupNotifications, syncNotifications } from '../services/notifications';
 import { deleteAllPhotos } from '../services/photos';
+import { WEB } from '../services/platform';
 import { ThemeProvider } from '../theme';
 import { createActions, type Actions } from './actions';
+import { ask } from './dialog';
 import * as sel from './selectors';
 
 interface Ready { status: 'ready'; store: Store; actions: Actions; demo: boolean }
@@ -28,15 +30,15 @@ export function useApp(): AppValue {
   return value;
 }
 
-/** Alert.alert does nothing on web, so the development preview uses the browser's dialogs. */
+/** Alert.alert does nothing on web, so the web app draws its own (see components/dialogHost.tsx). */
 export function notify(title: string, message?: string): void {
-  if (Platform.OS === 'web') window.alert([title, message].filter(Boolean).join('\n\n'));
+  if (WEB) void ask({ title, message });
   else Alert.alert(title, message);
 }
-export function confirm(title: string, message: string, action: string, destructive = false): Promise<boolean> {
-  if (Platform.OS === 'web') return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+export function confirm(title: string, message: string, action: string, destructive = false, cancel = 'Cancel'): Promise<boolean> {
+  if (WEB) return ask({ title, message, action, destructive, cancel });
   return new Promise((resolve) => Alert.alert(title, message, [
-    { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+    { text: cancel, style: 'cancel', onPress: () => resolve(false) },
     { text: action, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
   ], { cancelable: true, onDismiss: () => resolve(false) }));
 }
@@ -71,9 +73,9 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
     await opening;
   }, [load]);
   const erase = useCallback(() => swap(async () => {
-    await syncNotifications(null);
-    for (const demo of [false, true]) await deleteStore(demo).catch(() => undefined); // Missing files are fine here.
-    deleteAllPhotos();
+    await forgetReminders();
+    for (const demo of [false, true]) await deleteStore(demo).catch((e) => { if (WEB) throw e; }); // On a phone, a missing file is fine here.
+    await deleteAllPhotos();
     await deleteKey();
     await setDemoFlag(false);
     return open(false);

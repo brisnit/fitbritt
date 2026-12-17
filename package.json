@@ -6,6 +6,8 @@
     "@expo-google-fonts/barlow": "^0.4.1",
     "@expo-google-fonts/barlow-condensed": "^0.4.1",
     "@expo/ui": "~58.1.2",
+    "@vercel/blob": "^2.9.0",
+    "@vercel/queue": "^0.12.0",
     "d3-scale": "^4.0.3",
     "d3-shape": "^3.2.1",
     "expo": "~58.1.3",
@@ -38,7 +40,8 @@
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.1.1",
@@ -47,8 +50,10 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
+    "fake-indexeddb": "^6.2.9",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.16",
     "typescript": "~6.0.3"
@@ -58,8 +63,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "build:web": "node scripts/build-web.mjs",
     "lint": "expo lint",
-    "test": "TZ=America/New_York NODE_NO_WARNINGS=1 jest",
+    "test": "TZ=America/New_York NODE_NO_WARNINGS=1 jest && TZ=America/New_York NODE_NO_WARNINGS=1 FITBRITT_STORE=web jest",
     "typecheck": "tsc --noEmit",
     "ios:device": "npx --yes --package=eas-cli@28.4.1 node scripts/ios.mjs device",
     "ios:build": "npx --yes --package=eas-cli@28.4.1 node scripts/ios.mjs build",

@@ -1,9 +1,9 @@
-import { Image } from 'expo-image';
 import { Camera, Image as ImageIcon } from 'lucide-react-native';
 import { View } from 'react-native';
+import { Photo } from '../components/photo';
 import { Button, Empty, Page, Press, Txt } from '../components/ui';
 import { formatDate } from '../domain/dates';
-import { deletePhotoFile, photoUri, pickPhoto } from '../services/photos';
+import { deletePhotoFile, pickPhoto } from '../services/photos';
 import { confirm, useApp } from '../state/app';
 import { radius, space } from '../theme';
 
@@ -16,8 +16,8 @@ export default function Photos() {
       {!rows.length && <Empty title="No photos yet" body="Entirely up to you. Some people like having one from the beginning." />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.l, gap: '4%' }}>
         {rows.map((p) => (
-          <Press key={p.id} label={`Photo from ${formatDate(p.date)}. Delete`} onPress={async () => { if (await confirm('Delete this photo?', 'It can’t be recovered.', 'Delete', true)) void attempt(async () => { await actions.deletePhoto(p.id); deletePhotoFile(p.file); }); }} style={{ width: '48%', marginBottom: space.l }}>
-            <Image source={photoUri(p.file)} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.m }} contentFit="cover" /><Txt v="small" color="muted" style={{ marginTop: space.xs }}>{formatDate(p.date, 'medium')}</Txt>
+          <Press key={p.id} label={`Photo from ${formatDate(p.date)}. Delete`} onPress={async () => { if (await confirm('Delete this photo?', 'It can’t be recovered.', 'Delete', true)) void attempt(async () => { await actions.deletePhoto(p.id); await deletePhotoFile(p.file); }); }} style={{ width: '48%', marginBottom: space.l }}>
+            <Photo name={p.file} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.m }} /><Txt v="small" color="muted" style={{ marginTop: space.xs }}>{formatDate(p.date, 'medium')}</Txt>
           </Press>
         ))}
       </View>

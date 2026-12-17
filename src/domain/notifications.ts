@@ -3,6 +3,13 @@ import type { DayItem } from './day';
 import type { DayState, Frequency, NotificationCategory, NotificationPreferences, NotificationRecord, UserPreferences } from './types';
 
 export type ActionSet = 'meal' | 'gym' | 'checkin' | 'plain';
+/** The buttons on each kind of reminder, main one first. `open` ones bring FitBritt to the front. */
+export const BUTTONS: Record<ActionSet, { id: string; label: string; open: boolean }[]> = {
+  meal: [{ id: 'done', label: 'Done', open: true }, { id: 'another', label: 'Show me another option', open: true }, { id: 'later', label: 'Remind me later', open: true }, { id: 'skip', label: 'Skip', open: false }],
+  gym: [{ id: 'start', label: 'Open workout', open: true }, { id: 'later', label: 'Remind me later', open: true }, { id: 'skip', label: 'Skip', open: false }],
+  checkin: [{ id: 'start', label: 'Check in', open: true }, { id: 'later', label: 'Remind me later', open: true }, { id: 'skip', label: 'Skip', open: false }],
+  plain: [{ id: 'open', label: 'Open today’s plan', open: true }, { id: 'later', label: 'Remind me later', open: true }, { id: 'skip', label: 'Skip', open: false }],
+};
 export interface PlannedNotification {
   id: string; date: DateKey; minutes: number; category: NotificationCategory; itemId: string | null;
   title: string; body: string; actions: ActionSet; url: string;

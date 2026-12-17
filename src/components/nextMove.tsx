@@ -4,7 +4,7 @@ import { addDays, formatTime } from '../domain/dates';
 import type { DayItem } from '../domain/day';
 import { useApp } from '../state/app';
 import * as sel from '../state/selectors';
-import { GUTTER, radius, space, useTheme } from '../theme';
+import { GUTTER, radius, space, type, useTheme } from '../theme';
 import { Plate } from './plate';
 import { Button, Txt } from './ui';
 
@@ -80,16 +80,22 @@ export function NextMoveCard({ today, now }: { today: TodayView; now: Date }) {
     }
   }
 
+  // Long words like "Mediterranean" get smaller type, because a name should never split in the middle of one.
+  const plate = width < 360 ? 104 : 150;
+  const room = width - GUTTER * 4 - space.m - (plate - space.xxl);
+  const longest = Math.max(1, ...(meal?.name.split(/[\s-]+/).map((w) => w.length) ?? []));
+  const size = Math.round(Math.max(26, Math.min(type.display.fontSize, room / (longest * 0.47))));
+
   return (
     <View style={{ backgroundColor: c.accent, borderRadius: radius.l, padding: GUTTER, gap: space.l, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', gap: space.m }}>
         <View style={{ flex: 1, gap: space.xs }}>
           <Txt v="small" color="onAccent">Your next move</Txt>
           <Txt v="title" color="onAccent" accessibilityRole="header">{headline}</Txt>
-          {meal && <Txt v="display" color="onAccent" style={{ marginTop: space.s }}>{meal.name}</Txt>}
+          {meal && <Txt v="display" color="onAccent" style={{ marginTop: space.s, fontSize: size, lineHeight: size + 1 }}>{meal.name}</Txt>}
           {!!detail && <Txt color="onAccent">{detail}</Txt>}
         </View>
-        {meal && <View style={{ marginRight: -space.xxl, marginTop: space.s }}><Plate portions={meal.portions} size={width < 360 ? 104 : 150} /></View>}
+        {meal && <View style={{ marginRight: -space.xxl, marginTop: space.s }}><Plate portions={meal.portions} size={plate} /></View>}
       </View>
       {buttons && <View style={{ gap: space.s }}>{buttons}</View>}
     </View>

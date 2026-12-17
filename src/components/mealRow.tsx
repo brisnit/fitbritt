@@ -1,16 +1,15 @@
-import { Image } from 'expo-image';
 import { Heart } from 'lucide-react-native';
 import { View } from 'react-native';
 import type { Meal } from '../domain/types';
-import { photoUri } from '../services/photos';
 import { useApp } from '../state/app';
 import { radius, space, useTheme } from '../theme';
+import { Photo } from './photo';
 import { Plate } from './plate';
 import { Press, Txt } from './ui';
 
 export const mealTime = (m: Meal) => (m.eatOut ? 'Order it' : m.minutes <= 1 ? 'Ready now' : `${m.minutes} min`);
 export const MealArt = ({ meal, size }: { meal: Meal; size: number }) => (meal.photo
-  ? <Image source={photoUri(meal.photo)} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" accessibilityLabel={`Photo of ${meal.name}`} />
+  ? <Photo name={meal.photo} style={{ width: size, height: size, borderRadius: size / 2 }} accessibilityLabel={`Photo of ${meal.name}`} />
   : <Plate portions={meal.portions} size={size} />);
 
 export function MealRow({ meal, note, onPress, last, large }: { meal: Meal; note?: string; onPress: () => void; last?: boolean; large?: boolean }) {

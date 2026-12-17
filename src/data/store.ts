@@ -9,7 +9,17 @@ type RowOf<D> = D extends TableDef<infer R> ? R : never;
 export type Where<R> = { [K in keyof R]?: R[K] | { from?: R[K]; to?: R[K] } };
 export interface Query<R> { where?: Where<R>; orderBy?: keyof R & string; desc?: boolean; limit?: number }
 
-export class Repository<R> {
+/** One table. Screens only read; `put`, `remove` and `clear` belong inside Store.write. */
+export interface Repository<R> {
+  all(q?: Query<R>): Promise<R[]>;
+  first(q?: Query<R>): Promise<R | null>;
+  get(id: string): Promise<R | null>;
+  put(row: R): Promise<void>;
+  remove(id: string): Promise<void>;
+  clear(): Promise<void>;
+}
+
+class SqlRepository<R> implements Repository<R> {
   constructor(private driver: Driver, private def: TableDef<R>, private touched: () => void) {}
 
   private col = (k: string) => `"${snake(k)}"`;
@@ -94,9 +104,20 @@ export type Snapshot = { readonly [K in keyof Tables]: readonly RowOf<Tables[K]>
 
 /**
  * The app's data. Screens read `snapshot`, an in-memory copy of every table, and change things only
- * through `write`. After each commit just the tables that changed are read again.
+ * through `write`. The phone apps keep it in SQLite (SqlStore) and the web app in IndexedDB (WebStore).
  */
-export class Store {
+export interface Store {
+  readonly snapshot: Snapshot;
+  readonly read: ReadRepos;
+  /** Runs one atomic transaction. Writes queue, so they can never interleave. Don't nest. */
+  write<T>(fn: (repos: Repos) => Promise<T>): Promise<T>;
+  getSnapshot(): Snapshot;
+  subscribe(listener: () => void): () => void;
+  close(): Promise<void>;
+}
+
+/** After each commit just the tables that changed are read again. */
+export class SqlStore implements Store {
   private repos: Repos;
   private dirty = new Set<keyof Tables>();
   private queue: Promise<unknown> = Promise.resolve();
@@ -106,14 +127,14 @@ export class Store {
   private constructor(private driver: Driver) {
     this.repos = Object.fromEntries(
       (Object.keys(ALL_TABLES) as (keyof Tables)[]).map((name) => [
-        name, new Repository(driver, ALL_TABLES[name] as unknown as TableDef<unknown>, () => this.dirty.add(name)),
+        name, new SqlRepository(driver, ALL_TABLES[name] as unknown as TableDef<unknown>, () => this.dirty.add(name)),
       ]),
     ) as unknown as Repos;
   }
 
-  static async open(driver: Driver): Promise<Store> {
+  static async open(driver: Driver): Promise<SqlStore> {
     await migrate(driver);
-    const store = new Store(driver);
+    const store = new SqlStore(driver);
     (Object.keys(ALL_TABLES) as (keyof Tables)[]).forEach((name) => store.dirty.add(name));
     await store.refresh();
     return store;
@@ -128,7 +149,6 @@ export class Store {
     this.snapshot = { ...this.snapshot, ...Object.fromEntries(names.map((n, i) => [n, rows[i]])) };
   }
 
-  /** Runs one atomic transaction. Writes queue, so they can never interleave. Don't nest. */
   write<T>(fn: (repos: Repos) => Promise<T>): Promise<T> {
     const task = this.queue.then(async () => {
       await this.driver.exec('BEGIN IMMEDIATE');

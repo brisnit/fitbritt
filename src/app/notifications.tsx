@@ -1,11 +1,14 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
-import { Button, Choices, Page, Panel, Row, Section, TimeRow, ToggleRow, Txt } from '../components/ui';
+import { View } from 'react-native';
+import { ReminderSetup } from '../components/reminderSetup';
+import { Button, Choices, Page, Row, Section, TimeRow, ToggleRow, Txt } from '../components/ui';
 import { formatTime, relativeDay } from '../domain/dates';
 import { DAILY_LIMIT } from '../domain/notifications';
 import type { Frequency } from '../domain/types';
-import { desiredNotifications, permissionState, requestPermission, type PermissionState } from '../services/notifications';
+import { permissionState, requestPermission, type PermissionState } from '../services/notifications';
+import { desiredNotifications } from '../services/reminders';
+import { WEB } from '../services/platform';
 import { useApp, useNow } from '../state/app';
 import * as sel from '../state/selectors';
 import { space } from '../theme';
@@ -19,22 +22,21 @@ export default function Notifications() {
   const now = useNow();
   const p = sel.notificationPrefs(s);
   const [permission, setPermission] = useState<PermissionState>('ask');
-  useEffect(() => { permissionState().then(setPermission, () => undefined); }, [now]);
+  useEffect(() => { permissionState().then((next) => setPermission((old) => (old === 'code' && next === 'ask' ? old : next)), () => undefined); }, [now]);
   const set = (x: Partial<typeof p>) => { void attempt(() => actions.updateNotificationPrefs(x)); };
   const date = actions.todayKey();
   const paused = sel.dayState(s, date).notifications === 'paused';
   const toggle = (on: boolean) => attempt(async () => {
-    if (on) { const state = await requestPermission(); setPermission(state); if (state === 'denied') return; }
+    if (on) { const state = await requestPermission(); setPermission(state); if (state !== 'granted') return; }
     await actions.updateNotificationPrefs({ enabled: on });
   });
   const next = p.enabled ? desiredNotifications(store, now).slice(0, 4) : [];
   return (
     <Page title="Reminders" subtitle="Useful, never nagging. Anything you finish is cancelled.">
-      <Section gap={0}><ToggleRow title="Reminders" value={p.enabled && permission !== 'denied'} onChange={toggle} last /></Section>
-      {permission === 'denied' && <Panel><Txt>Notifications are turned off for FitBritt in your phone’s settings.</Txt><Button kind="secondary" title="Open settings" onPress={() => Linking.openSettings()} /></Panel>}
-      {permission === 'unsupported' && <Txt color="muted">Reminders work on iPhone and Android, not in the browser preview.</Txt>}
+      <Section gap={0}><ToggleRow title="Reminders" value={p.enabled && permission === 'granted'} onChange={toggle} last /></Section>
+      <ReminderSetup permission={permission} onChange={(next) => { setPermission(next); if (next === 'granted') void attempt(() => actions.updateNotificationPrefs({ enabled: true })); }} />
       {demo && <Txt color="warmText">Reminders don’t send in demo mode.</Txt>}
-      {p.enabled && <>
+      {p.enabled && (!WEB || permission === 'granted') && <>
         <Section title="How many a day?"><Choices options={LEVELS} value={p.frequency} onChange={(frequency) => set({ frequency })} /><Button kind="secondary" title={paused ? 'Turn back on for today' : 'Pause for today'} onPress={() => attempt(() => actions.updateDay(date, { notifications: paused ? 'normal' : 'paused' }))} /></Section>
         <Section title="Coming up" gap={0}>{next.length ? next.map((n) => <Row key={n.id} title={n.body} detail={`${relativeDay(n.date, date)}, ${formatTime(n.minutes)}`} />) : <Txt color="muted">Nothing scheduled.</Txt>}</Section>
         <Section title="What to remind you about" gap={0}>{KINDS.map(([id, label], i) => <ToggleRow key={id} title={label} value={p.categories[id]} onChange={(v) => set({ categories: { ...p.categories, [id]: v } })} last={i === KINDS.length - 1} />)}</Section>
@@ -44,6 +46,7 @@ export default function Notifications() {
         <View style={{ height: space.l }} />
       </>}
       <Section gap={0}><Row title="Test reminders" detail="Send one in 10 seconds" onPress={() => router.push('/test-reminders')} last /></Section>
+      {WEB && permission === 'granted' && <Txt v="small" color="muted">Finishing something offline can’t cancel its reminder until you’re back online. Open FitBritt at least once a week to keep them coming.</Txt>}
     </Page>
   );
 }

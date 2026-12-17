@@ -1,4 +1,3 @@
-import { useKeepAwake } from 'expo-keep-awake';
 import { Redirect, useRouter } from 'expo-router';
 import { HeartPulse, Info, Minus, Plus, Undo2, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
@@ -12,6 +11,7 @@ import { nextLoad } from '../domain/progression';
 import { PAIN_STEPS, saunaAvailable, substitutes, activeHold } from '../domain/safety';
 import { restRemaining, setsDone, type SessionItem, type SessionState } from '../domain/session';
 import type { Feel } from '../domain/types';
+import { useStayAwake } from '../services/awake';
 import { haptic } from '../services/haptics';
 import { confirm, useApp, useNow } from '../state/app';
 import * as sel from '../state/selectors';
@@ -28,7 +28,7 @@ export default function Session() {
 }
 
 function Live({ name, date, state }: { name: string; date: string; state: SessionState }) {
-  useKeepAwake();
+  useStayAwake();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();

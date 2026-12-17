@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, Share2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { Button, Choices, Empty, Field, IconButton, LinkText, Page, Press, Section as Block, ToggleRow, Txt } from '../components/ui';
 import { ingredient } from '../content/ingredients';
 import { weekStart } from '../domain/dates';
@@ -29,7 +29,7 @@ export default function Grocery() {
   const add = () => attempt(async () => { await actions.addGroceryItem(week, name, section); setName(''); });
   return (
     <Page title="Groceries" subtitle={list ? (left ? `${left} to get` : 'All done. Nice.') : undefined}
-      right={items.length > 0 && <IconButton icon={Share2} label="Share list" onPress={() => attempt(async () => { await shareText(groceryText(items)); if (Platform.OS === 'web') notify('Copied your list'); })} />}
+      right={items.length > 0 && <IconButton icon={Share2} label="Share list" onPress={() => attempt(async () => { if ((await shareText(groceryText(items))) === 'copied') notify('Copied your list'); })} />}
       footer={<Button kind="secondary" title={list ? 'Update from my meals' : 'Build it from my meals'} onPress={() => attempt(async () => {
         if (!s.plans.some((p) => p.date >= week)) { router.push('/plan-week'); return; }
         await actions.buildGroceries(week);

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Button, SavedField, Page, Row, Section, Segments, ToggleRow, Txt } from '../components/ui';
 import type { ThemeMode, Units } from '../domain/types';
 import { CM_PER_IN, formatHeight, formatNumber, parseWeight, toDisplayWeight, weightUnit } from '../domain/units';
+import { WEB } from '../services/platform';
 import { notify, useApp } from '../state/app';
 import * as sel from '../state/selectors';
 import { space } from '../theme';
@@ -44,7 +45,7 @@ export default function Profile() {
       <Section title="Display">
         <Segments<ThemeMode> options={[{ id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }, { id: 'system', label: 'Match phone' }]} value={prefs.theme} onChange={(theme) => attempt(() => actions.updatePrefs({ theme }))} />
         <Segments<Units> options={[{ id: 'imperial', label: 'Pounds and feet' }, { id: 'metric', label: 'Kilos and cm' }]} value={prefs.units} onChange={(units) => attempt(() => actions.updatePrefs({ units }))} />
-        <View><ToggleRow title="Hide weight" detail="Focus on habits. Your history is kept." value={prefs.hideWeight} onChange={(hideWeight) => attempt(() => actions.updatePrefs({ hideWeight }))} /><ToggleRow title="Vibration" value={prefs.haptics} onChange={(haptics) => attempt(() => actions.updatePrefs({ haptics }))} last /></View>
+        <View><ToggleRow title="Hide weight" detail="Focus on habits. Your history is kept." value={prefs.hideWeight} onChange={(hideWeight) => attempt(() => actions.updatePrefs({ hideWeight }))} last={WEB} />{!WEB && <ToggleRow title="Vibration" value={prefs.haptics} onChange={(haptics) => attempt(() => actions.updatePrefs({ haptics }))} last />}</View>
       </Section>
       <Txt v="caption" color="muted" style={{ marginTop: space.xl }}>FitBritt supports habits and fitness. It isn’t a medical device and can’t clear you for exercise.</Txt>
     </Page>

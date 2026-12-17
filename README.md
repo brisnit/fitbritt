@@ -1,6 +1,6 @@
 # FitBritt
 
-**Bit by bit.** A personal app for workouts, meals, weight and getting through rough days. It runs on iPhone and Android, works offline, and needs no account or paid service.
+**Bit by bit.** A personal app for workouts, meals, weight and getting through rough days. It runs as a web app you add to your Home Screen, or as an iPhone or Android app. It works offline and needs no account.
 
 - **Today** shows one clear next move, the day's plan, and a button for rough days.
 - **Workout** runs three sessions a week on gym machines, with a short version of each. It remembers seats, pins and weights per machine, and saves after every set.
@@ -29,7 +29,7 @@ Know before you rely on it:
 - Data belongs to Expo Go. Deleting Expo Go deletes it, so use **Profile > Your data > Export a backup**.
 - Expo Go must support this project's SDK (58). On Android, use a development build to test reminders.
 
-For a quick look in a browser, run `npm run web`. Reminders, haptics and the camera don't work there.
+For a quick look in a browser, run `npm run web`.
 
 ## Install it as its own app
 
@@ -73,16 +73,46 @@ If signing fails, run `npx expo prebuild --platform ios`, open the project in `i
 npx eas-cli@latest build --platform android --profile preview   # gives you an APK
 ```
 
-### Web, on Vercel
+### Web app, on Vercel
 
-`vercel.json` has the build, routing and headers the browser database needs. In Vercel, choose **Add New > Project**, import this repository and deploy. Each push to `main` then redeploys.
+Every push to `main` builds and deploys to the `fitbritt` project on Vercel. `vercel.json` has the build, routing and security headers.
 
-The web version is good for demos and quick looks, not as your main copy:
+**Put it on an iPhone.** Open the site in Safari, tap Share, then Add to Home Screen. Do this before setting anything up: Safari and the Home Screen app keep separate data.
 
-- Data stays in that one browser, unencrypted. It doesn't sync with your phone, and the browser may clear it. Export backups.
-- There are no reminders or haptics, and photos may not survive a reload.
-- Anyone with the link can open the app, but they get their own empty copy and can't see your data.
-- Use one tab at a time. A second tab can't open the database.
+**Move data from Expo Go.** There, use Profile > Your data > Export a backup and save it to Files. In the web app, tap Restore from a backup on the first screen.
+
+```bash
+npm run build:web     # the same build Vercel runs, into dist/
+```
+
+| File | What it does |
+|---|---|
+| `public/index.html`, `public/boot.js` | The startup screen, recovery if the app doesn't open, and updates. Independent of the app's own code |
+| `web/sw.js`, `scripts/build-web.mjs` | The offline copy. Each version downloads in full before it's used |
+| `src/data/webStore.ts` | Storage in IndexedDB, with the same rules as SQLite |
+| `src/services/*.web.ts` | Web versions of photos, backups, reminders and screen wake |
+| `api/`, `server/` | Sends reminders |
+
+What to know:
+
+- **The site is public, the data isn't.** Anyone with the address gets their own empty copy. What you enter stays in your browser on your device, and is never uploaded.
+- **Data belongs to one address and one browser.** It doesn't sync. Deleting the Home Screen app or clearing website data deletes it, so export a backup now and then. FitBritt asks when one is due.
+- It isn't encrypted by the app. Your phone's passcode protects it.
+- There's no vibration.
+- If it's ever synced between devices, put a sign-in with passkeys in front of it, encrypt on the device before upload, and ask first.
+
+#### Turning on reminders
+
+Browsers can't schedule their own reminders, so a small function on Vercel sends them through [Vercel Queues](https://vercel.com/docs/queues) and keeps one small private file per device in [Vercel Blob](https://vercel.com/docs/vercel-blob). The server only sees times, random-looking keys and the phone's delivery address. The words stay on the phone.
+
+They're **off until these are set**, and both services bill by use on a Pro team. Expect well under a cent a month for one person.
+
+1. Create a private Blob store and connect it to the project: `npx vercel blob create-store fitbritt-reminders --access private`
+2. Make a key pair: `npx web-push generate-vapid-keys`
+3. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (the site's https address) and `PUSH_CODE` (a long phrase in lowercase that you make up) for Production, then redeploy.
+4. In the Home Screen app, open Profile > Reminders, turn them on and enter the code.
+
+Reminders are planned a week ahead, so open FitBritt at least once a week. iPhones don't show buttons on web reminders. Tapping one opens a screen with Done, Remind me later and Skip.
 
 ### Build profiles
 
@@ -95,7 +125,7 @@ The web version is good for demos and quick looks, not as your main copy:
 
 ## Privacy
 
-- Everything is stored on the phone. The app has no server, analytics or API keys.
+- Everything is stored on the phone. There are no analytics or API keys in the app. The only server is the web app's optional reminder sender, described above.
 - Installed builds encrypt the database with SQLCipher, with the key in the Keychain or Keystore. **Photos are stored as ordinary files in the app's private folder**, not inside the encrypted database.
 - **Backup files aren't encrypted.** Keep them somewhere private, and never in this repository. `.gitignore` covers the default names.
 - Reminders say only "You have a reminder" until you change that.
@@ -129,20 +159,20 @@ Expo SDK 58, React Native, TypeScript, Expo Router, SQLite, Reanimated and Lucid
 
 - **Dates** are local `YYYY-MM-DD` strings and times are minutes after midnight, so travel and daylight saving don't shift the plan.
 - **Writes** go through `store.write`, which runs one transaction at a time. Read whatever decides a write inside it.
-- **Database changes** need a new migration at the end of the list in `src/data/migrations.ts`. Never edit an old one.
+- **Database changes** need a new migration at the end of the list in `src/data/migrations.ts`. Never edit an old one. For the web app, mirror it in `src/data/upgrade.ts` and `src/data/rules.ts`. A test fails if the rules differ.
 - **An AI coach** could be added behind the provider interface in `src/domain/coach.ts`. It would need its own server and the person's consent.
 - **The weight chart** is drawn with `react-native-svg` and D3. Plates and muscle maps are original drawings.
 
 ```bash
 sh scripts/icons.sh            # redraw the icons and splash
-npm run check                  # types, lint and tests
+npm run check                  # types, lint and tests (run on SQLite, then on IndexedDB)
 npx expo-doctor                # dependency and config problems
 npx expo install <package>     # add a library (not npm install)
 ```
 
 ## Still to test on a real device
 
-The tests run against a real SQLite database, and the main journeys were walked through in a phone-sized browser. **Nothing has been confirmed on an iPhone, an Android phone or a simulator yet.** Work through [the device checklist](docs/device-testing.md) before relying on it.
+The tests run against a real SQLite database and IndexedDB, and the main journeys were walked through in phone-sized Chrome and WebKit. **Nothing has been confirmed on an iPhone, an Android phone or a simulator yet.** Work through [the device checklist](docs/device-testing.md) before relying on it.
 
 ## Limits
 

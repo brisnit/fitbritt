@@ -23,15 +23,20 @@ const wordmark = (x, y, w) => { let at = 0; return `<g transform="translate(${x}
   at += gw + GAP; return s; }).join('') + '</g>'; };
 
 let body;
+const tall = +q.get('tall') || size;
 if (art === 'lockup') {
   // Symbol, name and line, centered as one block.
   const w = size * scale, x = (size - w) / 2, sw = w * 0.4, wh = w * 100 / wordWidth, gap1 = w * 0.15, gap2 = w * 0.085, ts = w * 0.135;
   const y = (size - (sw + gap1 + wh + gap2 + ts * 0.75)) / 2;
   body = symbol((size - sw) / 2, y, sw) + wordmark(x, y + sw + gap1, w)
     + `<text x="${size / 2}" y="${y + sw + gap1 + wh + gap2 + ts * 0.75}" text-anchor="middle" font-family="Brand" font-size="${ts}" fill="${lit}">Bit by bit.</text>`;
+} else if (art === 'startup') {
+  // iPhone launch pictures for the web app. Must match the startup screen in public/index.html, at 3 or 2 pixels per point.
+  const u = +q.get('dpr'), w = 208 * u, sw = 84 * u, wh = w * 100 / wordWidth, gap = 30 * u, y = (tall - (sw + gap + wh)) / 2;
+  body = symbol((size - sw) / 2, y, sw) + wordmark((size - w) / 2, y + sw + gap, w);
 } else {
   const w = size * scale, nudge = w * 0.03; // Steps weigh down and right, so sit a touch up and left to look centered.
   body = symbol((size - w) / 2 - nudge, (size - w) / 2 - nudge, w);
 }
-document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">${bg ? `<rect width="100%" height="100%" fill="#${bg}"/>` : ''}${body}</svg>`;
+document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${tall}">${bg ? `<rect width="100%" height="100%" fill="#${bg}"/>` : ''}${body}</svg>`;
 </script>

@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { Check, Circle, CloudRain } from 'lucide-react-native';
 import { View } from 'react-native';
 import { Celebration } from '../../components/celebration';
+import { Notices } from '../../components/notices';
 import { NextMoveCard } from '../../components/nextMove';
 import { TabScreen } from '../../components/tabScreen';
 import { TodayCards } from '../../components/todayCards';
@@ -33,6 +34,7 @@ export default function Today() {
           <Txt color="muted" style={{ marginTop: space.s }}>{formatDate(t.date)}</Txt>
         </View>
 
+        <Notices />
         {t.state.focus && (
           <Panel style={{ marginBottom: space.m }}>
             <Txt color="muted">Just one thing today</Txt>

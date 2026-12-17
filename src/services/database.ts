@@ -1,9 +1,12 @@
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { deleteDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
-import { Platform } from 'react-native';
 import type { Driver } from '../data/driver';
-import { Store } from '../data/store';
+import { SqlStore, type Store } from '../data/store';
+import type { SafetyCopy } from '../data/webStore';
+
+/** `protected` is the browser's promise not to clear FitBritt's data by itself. */
+export interface StorageStatus { protected: boolean; lastBackup: string | null }
 
 const FILES = { real: 'fitbritt.db', demo: 'fitbritt-demo.db' };
 const KEY_NAME = 'fitbritt.database.key';
@@ -22,14 +25,12 @@ async function databaseKey(): Promise<string> {
 
 async function openDriver(file: string): Promise<Driver> {
   const db = await openDatabaseAsync(file);
-  if (Platform.OS !== 'web') {
-    const cipher = await db.getFirstAsync<{ cipher_version: string }>('PRAGMA cipher_version');
-    if (cipher?.cipher_version) {
-      await db.execAsync(`PRAGMA key = "x'${await databaseKey()}'"`);
-      encrypted = true;
-    }
-    await db.execAsync('PRAGMA journal_mode = WAL');
+  const cipher = await db.getFirstAsync<{ cipher_version: string }>('PRAGMA cipher_version');
+  if (cipher?.cipher_version) {
+    await db.execAsync(`PRAGMA key = "x'${await databaseKey()}'"`);
+    encrypted = true;
   }
+  await db.execAsync('PRAGMA journal_mode = WAL');
   return {
     exec: (sql) => db.execAsync(sql),
     run: async (sql, params = []) => { await db.runAsync(sql, params); },
@@ -38,14 +39,15 @@ async function openDriver(file: string): Promise<Driver> {
   };
 }
 
-export const openStore = async (demo: boolean) => Store.open(await openDriver(demo ? FILES.demo : FILES.real));
+export const openStore = async (demo: boolean): Promise<Store> => SqlStore.open(await openDriver(demo ? FILES.demo : FILES.real));
 export const deleteStore = (demo: boolean) => deleteDatabaseAsync(demo ? FILES.demo : FILES.real);
-export async function deleteKey(): Promise<void> { if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(KEY_NAME); }
+export const deleteKey = () => SecureStore.deleteItemAsync(KEY_NAME);
 
-export async function isDemo(): Promise<boolean> {
-  return (Platform.OS === 'web' ? localStorage.getItem(DEMO_FLAG) : await SecureStore.getItemAsync(DEMO_FLAG)) === '1';
-}
-export async function setDemoFlag(on: boolean): Promise<void> {
-  if (Platform.OS === 'web') localStorage.setItem(DEMO_FLAG, on ? '1' : '0');
-  else await SecureStore.setItemAsync(DEMO_FLAG, on ? '1' : '0');
-}
+export const isDemo = async () => (await SecureStore.getItemAsync(DEMO_FLAG)) === '1';
+export const setDemoFlag = (on: boolean) => SecureStore.setItemAsync(DEMO_FLAG, on ? '1' : '0');
+
+// Only the web app needs these. On a phone the system looks after the app's files.
+export const listCopies = async (_store: Store): Promise<SafetyCopy[]> => [];
+export const restoreCopy = async (_store: Store, _id: string): Promise<void> => undefined;
+export const keepCopy = async (_store: Store, _reason: SafetyCopy['reason']): Promise<void> => undefined;
+export const storageStatus = async (): Promise<StorageStatus | null> => null;

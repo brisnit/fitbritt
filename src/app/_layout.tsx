@@ -4,16 +4,19 @@ import { Barlow_600SemiBold } from '@expo-google-fonts/barlow/600SemiBold';
 import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed/600SemiBold';
 import { BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed/700Bold';
 import { useFonts } from 'expo-font';
-import { Redirect, Stack, useRouter, usePathname, type Href } from 'expo-router';
+import { Redirect, Stack, useRouter, usePathname, type ErrorBoundaryProps, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BrandMark } from '../components/brand';
+import { DialogHost } from '../components/dialogHost';
+import { StatusBarStrip } from '../components/statusBarStrip';
 import { Button, Txt } from '../components/ui';
 import { handleResponse, onNotificationResponse } from '../services/notifications';
+import { onOpenUrl, reloadApp, started, WEB } from '../services/platform';
 import { AppProvider, confirm, useApp } from '../state/app';
 import * as sel from '../state/selectors';
 import { space, useTheme } from '../theme';
@@ -22,7 +25,9 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Barlow_400Regular, Barlow_500Medium, Barlow_600SemiBold, BarlowCondensed_600SemiBold, BarlowCondensed_700Bold });
-  const ready = loaded || !!error; // If a font fails, the system font is better than a blank screen.
+  const [late, setLate] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setLate(true), 3000); return () => clearTimeout(t); }, []);
+  const ready = loaded || !!error || late; // If a font fails or drags, the system font is better than a blank screen.
   useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => undefined); }, [ready]);
   if (!ready) return null;
   return (
@@ -31,8 +36,25 @@ export default function RootLayout() {
         <AppProvider loading={<Loading />} failed={(message, retry, erase) => <Failed message={message} retry={retry} erase={erase} />}>
           <Navigator />
         </AppProvider>
+        {WEB && <DialogHost />}
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+
+/** Takes over when a screen crashes, instead of leaving it blank. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const { c } = useTheme();
+  useEffect(started, []);
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, justifyContent: 'center', padding: space.xl, gap: space.m }}>
+      <BrandMark size={48} />
+      <Txt v="display">Something went wrong</Txt>
+      <Txt color="muted">That’s on FitBritt, not you. Everything you’ve saved is still here.</Txt>
+      <Txt v="small" color="muted">{error.message}</Txt>
+      <Button title="Try again" onPress={() => { void retry(); }} />
+      {WEB && <Button kind="secondary" title="Restart FitBritt" onPress={reloadApp} />}
+    </View>
   );
 }
 
@@ -44,6 +66,7 @@ function Loading() {
 
 function Failed({ message, retry, erase }: { message: string; retry: () => void; erase: () => void }) {
   const { c } = useTheme();
+  useEffect(started, []);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, justifyContent: 'center', padding: space.xl, gap: space.m }}>
       <BrandMark size={48} />
@@ -51,14 +74,15 @@ function Failed({ message, retry, erase }: { message: string; retry: () => void;
       <Txt color="muted">Nothing has been deleted. Try again first. If it keeps happening, you can start fresh and restore from a backup file.</Txt>
       <Txt v="small" color="muted">{message}</Txt>
       <Button title="Try again" onPress={retry} />
+      {WEB && <Button title="Restart FitBritt" kind="secondary" onPress={reloadApp} />}
       <Button title="Erase and start fresh" kind="secondary" onPress={async () => {
-        if (await confirm('Erase everything on this phone?', 'This deletes all FitBritt data and photos. It can’t be undone.', 'Erase', true)) erase();
+        if (await confirm('Erase everything on this phone?', 'This deletes all FitBritt data and photos. It can’t be undone.', 'Erase everything', true)) erase();
       }} />
     </View>
   );
 }
 
-const SHEETS = ['check-in', 'log-weight', 'log-visit', 'log-food', 'what-to-eat', 'rough-day', 'move-workout'];
+const SHEETS = ['check-in', 'log-weight', 'log-visit', 'log-food', 'what-to-eat', 'rough-day', 'move-workout', 'reminder'];
 
 function Navigator() {
   const { c, mode } = useTheme();
@@ -77,6 +101,9 @@ function Navigator() {
     });
   }, [onboarded, store, actions, router, attempt]);
 
+  useEffect(started, []);
+  useEffect(() => onOpenUrl((url) => router.navigate(url as Href)), [router]);
+
   // A day never starts blank: if nothing is planned for today, line up three meals.
   const today = actions.todayKey();
   useEffect(() => {
@@ -93,7 +120,8 @@ function Navigator() {
         <Stack.Screen name="stop-workout" options={{ presentation: 'fullScreenModal' }} />
         {SHEETS.map((name) => <Stack.Screen key={name} name={name} options={{ presentation: 'modal' }} />)}
       </Stack>
-      {!onboarded && path !== '/onboarding' && <Redirect href="/onboarding" />}
+      {WEB && mode === 'light' && <StatusBarStrip />}
+      {!onboarded && path !== '/onboarding' && path !== '/install' && <Redirect href="/onboarding" />}
     </>
   );
 }

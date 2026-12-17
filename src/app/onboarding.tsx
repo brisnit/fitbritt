@@ -17,16 +17,20 @@ import { hasHealthFlag, isCleared } from '../domain/safety';
 import type { HealthRestrictions, Units, UserPreferences } from '../domain/types';
 import { CM_PER_IN, formatNumber, fromDisplayWeight, parseHeight, parseWeight, toDisplayWeight } from '../domain/units';
 import { requestPermission } from '../services/notifications';
-import { useApp } from '../state/app';
+import { importBackup } from '../services/files';
+import { installHelp, WEB } from '../services/platform';
+import { confirm, notify, useApp } from '../state/app';
 import { GUTTER, space, useTheme } from '../theme';
 
 const STEPS = ['welcome', 'you', 'weight', 'health', 'gym', 'food', 'day', 'reminders'] as const;
+/** The web app sets reminders up later, because they need a code there. */
+const LAST = WEB ? STEPS.length - 2 : STEPS.length - 1;
 
 export default function Onboarding() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { actions, attempt, setDemo } = useApp();
+  const { store, actions, attempt, setDemo } = useApp();
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -78,7 +82,8 @@ export default function Onboarding() {
   const next = () => {
     const found = validate();
     setErrors(found);
-    if (!Object.keys(found).length) setStep(step + 1);
+    if (Object.keys(found).length) return;
+    if (step === LAST) void finish(false); else setStep(step + 1);
   };
   const tall = parseHeight(f, p.units);
   const height = 'cm' in tall ? tall.cm : null;
@@ -98,6 +103,13 @@ export default function Onboarding() {
     setBusy(false);
   };
 
+  const begin = async () => {
+    // On iPhone the Home Screen app starts empty, so setting up in Safari means doing it twice.
+    if (installHelp() === 'iphone' && (await confirm('Add it to your Home Screen first', 'The Home Screen app keeps its own data, so anything you set up here in Safari won’t be there.', 'Show me how', false, 'Set it up here anyway'))) { router.push('/install'); return; }
+    setStep(1);
+  };
+  const restore = () => attempt(async () => { if (await importBackup(store)) { notify('Restored', 'Welcome back. Everything’s in place.'); router.replace('/'); } });
+
   const titles: Record<(typeof STEPS)[number], [string, string]> = {
     welcome: ['', ''], you: ['First, the basics', 'Only your name is needed. You can fill in the rest any time.'],
     weight: ['Where you are today', 'All optional. It stays on this phone, and you can hide weight completely.'],
@@ -111,19 +123,20 @@ export default function Onboarding() {
       {step > 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, paddingRight: GUTTER, paddingLeft: GUTTER - 12 }}>
           <IconButton icon={ChevronLeft} label="Back" onPress={() => setStep(step - 1)} />
-          <View accessible accessibilityLabel={`Step ${step} of ${STEPS.length - 1}`} style={{ flex: 1, flexDirection: 'row', gap: 5 }}>
-            {STEPS.slice(1).map((x, i) => <View key={x} style={{ flex: 1, height: 6, borderRadius: 2, backgroundColor: i < step ? c.accent : c.raised }} />)}
+          <View accessible accessibilityLabel={`Step ${step} of ${LAST}`} style={{ flex: 1, flexDirection: 'row', gap: 5 }}>
+            {STEPS.slice(1, LAST + 1).map((x, i) => <View key={x} style={{ flex: 1, height: 6, borderRadius: 2, backgroundColor: i < step ? c.accent : c.raised }} />)}
           </View>
         </View>
       )}
       <FormScroll key={id} contentStyle={{ padding: GUTTER, gap: space.xl }} footer={
         id === 'welcome' ? <>
-          <Button big title="Let’s set it up" onPress={() => setStep(1)} />
+          <Button big title="Let’s set it up" onPress={begin} />
+          <Button kind="secondary" title="Restore from a backup" onPress={restore} />
           <Button kind="quiet" title="Look around with sample data" onPress={() => { void attempt(() => setDemo(true)); }} />
         </> : id === 'reminders' ? <>
           <Button title="Turn on reminders" disabled={busy} onPress={() => finish(true)} />
           <Button kind="quiet" title="Not now" disabled={busy} onPress={() => finish(false)} />
-        </> : <Button title="Continue" onPress={next} />
+        </> : <Button title={step === LAST ? 'Finish' : 'Continue'} disabled={busy} onPress={next} />
       }>
         {id === 'welcome' ? (
           <View style={{ flex: 1, justifyContent: 'space-between', paddingTop: space.xxl }}>

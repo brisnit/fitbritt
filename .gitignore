@@ -49,3 +49,6 @@ example
 fitbritt-backup*.json
 coverage/
 .env
+
+# Vercel project link
+.vercel
