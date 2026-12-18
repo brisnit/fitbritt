@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { addDays, formatDate, relativeDay } from '../domain/dates';
+import { View } from 'react-native';
+import { space } from '../theme';
+import { addDays, formatDate, relativeDay, weekStart } from '../domain/dates';
+import { reflectionFor } from '../domain/wins';
 import { useApp } from '../state/app';
 import { Button, Choices, Field, LinkText, Section, Stepper, Txt } from './ui';
 
@@ -12,6 +15,7 @@ const ideas = [
   'I finished my first kettlebell workout',
 ].map(label => ({ id: label, label }));
 
+
 export function EverydayWins() {
   const { s, actions, attempt } = useApp();
   const [writing, setWriting] = useState(false);
@@ -19,9 +23,14 @@ export function EverydayWins() {
   const [date, setDate] = useState(actions.todayKey);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reflecting, setReflecting] = useState(false);
   const today = actions.todayKey();
   const wins = s.milestones.filter(m => m.kind === 'personal' && m.achievedOn)
     .sort((a, b) => b.achievedOn!.localeCompare(a.achievedOn!));
+  const week = weekStart(today);
+  const reflection = reflectionFor(week);
+  const thisWeek = wins.some(m => m.achievedOn! >= week);
+  const earliest = addDays(today, -365);
 
   async function save() {
     setBusy(true);
@@ -29,22 +38,28 @@ export function EverydayWins() {
       if (await attempt(() => actions.recordWin(text, date))) {
         setExpanded(true);
         setWriting(false);
+        setReflecting(false);
       }
     } finally { setBusy(false); }
   }
 
   return <Section title="What I Can Do Now">
     {writing ? <>
-      <Txt>What felt easier? Pick an idea or write your own.</Txt>
+      <Txt>{reflecting ? reflection : 'What felt easier? Pick an idea or write your own.'}</Txt>
       <Choices options={ideas} value={text} onChange={setText} />
       <Field label="My win" value={text} onChangeText={setText} maxLength={140}
         placeholder="I walked to the corner and back" multiline />
       <Stepper label="Day" value={relativeDay(date, today)}
-        onMinus={() => setDate(addDays(date, -1))}
+        onMinus={() => date > earliest && setDate(addDays(date, -1))}
         onPlus={() => date < today && setDate(addDays(date, 1))} />
       <Button title="Save win" disabled={busy || !text.trim()} onPress={save} />
-      <LinkText title="Cancel" onPress={() => setWriting(false)} />
+      <LinkText title="Cancel" onPress={() => { setWriting(false); setReflecting(false); }} />
     </> : <>
+      {!thisWeek && <View style={{ gap: space.s }}>
+        <Txt v="caption" color="muted">THIS WEEK’S REFLECTION</Txt>
+        <Txt>{reflection}</Txt>
+        <LinkText title="Answer it" onPress={() => { setText(''); setDate(today); setReflecting(true); setWriting(true); }} />
+      </View>}
       {!wins.length && <Txt color="muted">What feels easier than it used to? Even getting out of a chair more comfortably counts.</Txt>}
       <Button title="Add a win" kind="secondary" onPress={() => {
         setText(''); setDate(today); setWriting(true);
