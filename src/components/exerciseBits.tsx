@@ -33,10 +33,10 @@ export function Bullets({ items }: { items: string[] }) {
 export function Muscles({ ex }: { ex: Exercise }) {
   const cap = (m: string) => m[0].toUpperCase() + m.slice(1);
   return (
-    <Txt accessibilityLabel={`Works mainly ${ex.primary.join(', ')}${ex.secondary.length ? `. Also ${ex.secondary.join(', ')}` : ''}`}>
+    <View accessible accessibilityLabel={`Works mainly ${ex.primary.join(', ')}${ex.secondary.length ? `. Also ${ex.secondary.join(', ')}` : ''}`} style={{ gap: 2 }}>
       <Txt v="heading" color="accentText">{ex.primary.map(cap).join(' • ')}</Txt>
-      {ex.secondary.length > 0 && <Txt color="muted">{'\n'}Also {ex.secondary.join(', ')}</Txt>}
-    </Txt>
+      {ex.secondary.length > 0 && <Txt color="muted">Also {ex.secondary.join(', ')}</Txt>}
+    </View>
   );
 }
 

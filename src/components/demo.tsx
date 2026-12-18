@@ -51,13 +51,13 @@ export function Demo({ exercise, compact = false }: { exercise: Exercise; compac
           {slow && playing && <View pointerEvents="none" style={{ position: 'absolute', top: space.m, left: space.m, backgroundColor: LIME, borderRadius: radius.s, paddingHorizontal: space.s, paddingVertical: 2 }}><Txt v="caption" style={{ color: '#101210' }}>Half speed</Txt></View>}
         </Press>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs }}>
         <Control icon={playing ? Pause : Play} label={playing ? 'Pause' : 'Play'} onPress={() => setPlaying(!playing)} />
         <Control icon={RotateCcw} label="Replay from the start" onPress={() => { setPlaying(true); setRestart(restart + 1); }} />
         <Control icon={Gauge} label={slow ? 'Back to normal speed' : 'Slow motion'} on={slow} onPress={() => setSlow(!slow)} />
         <Control icon={Maximize2} label="Full screen" onPress={() => setFull(full + 1)} />
-        <Press onPress={() => void Linking.openURL(info.sourceUrl)} role="link" label={`Video by ${info.author} from wger, licensed ${LICENSE.name}. Opens the original.`} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-          <Txt v="caption" color="muted" style={{ textAlign: 'right' }} numberOfLines={2}>Video: {info.author}, wger · {LICENSE.name}</Txt>
+        <Press onPress={() => void Linking.openURL(info.sourceUrl)} role="link" label={`Video by ${info.author} from wger, licensed ${LICENSE.name}. Opens the original.`} style={{ flexGrow: 1, flexBasis: 120, minHeight: 44, justifyContent: 'center' }}>
+          <Txt v="caption" color="muted" style={{ textAlign: 'right' }}>Video: {info.author}, wger · {LICENSE.name}</Txt>
         </Press>
       </View>
     </View>
