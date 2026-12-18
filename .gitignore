@@ -55,3 +55,4 @@ coverage/
 
 # Written by the Vercel build for the api folder
 api/package-lock.json
+.env*
