@@ -55,3 +55,7 @@ export async function shareText(message: string): Promise<'shared' | 'copied'> {
   await navigator.clipboard.writeText(message);
   return 'copied';
 }
+
+export async function saveJson(name: string, data: unknown): Promise<void> {
+  await saveFile(new File([JSON.stringify(data, null, 2)], name, { type: 'application/json' }));
+}

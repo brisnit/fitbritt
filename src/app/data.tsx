@@ -7,13 +7,16 @@ import { encrypted, listCopies, restoreCopy, storageStatus, type StorageStatus }
 import { exportBackup, importBackup } from '../services/files';
 import { installHelp, WEB } from '../services/platform';
 import { confirm, notify, useApp } from '../state/app';
+import { useCloud } from '../state/cloud';
 
-const WHY: Record<SafetyCopy['reason'], string> = { daily: 'Saved automatically', restore: 'Before a restore', update: 'Before an update' };
+const WHY: Record<SafetyCopy['reason'], string> = { daily: 'Saved automatically', restore: 'Before a restore', update: 'Before an update', account: 'Before your account backup' };
 const when = (iso: string) => { const d = new Date(iso); return `${formatDate(toKey(d), 'medium')}, ${formatTime(minutesOfDay(d))}`; };
 
 export default function Data() {
   const { s, store, attempt, demo, setDemo, eraseEverything } = useApp();
   const router = useRouter();
+  const cloud = useCloud();
+  const synced = cloud.backup === 'on';
   const [photos, setPhotos] = useState(true);
   const [status, setStatus] = useState<StorageStatus | null>(null);
   const [copies, setCopies] = useState<SafetyCopy[]>([]);
@@ -21,7 +24,7 @@ export default function Data() {
   useEffect(refresh, [s, store]);
   const done = () => { notify('Restored', 'Welcome back. Everything’s in place.'); router.dismissTo('/'); };
   const restore = async () => {
-    if (!(await confirm('Restore from a backup?', 'Everything in FitBritt now is replaced by what’s in the file.', 'Choose a file'))) return;
+    if (!(await confirm('Restore from a backup?', `Everything in FitBritt now is replaced by what’s in the file.${synced ? ' Your account backup and other devices follow.' : ''}`, 'Choose a file'))) return;
     await attempt(async () => { if (await importBackup(store)) done(); });
   };
   const goBackTo = async (copy: SafetyCopy) => {
@@ -29,7 +32,7 @@ export default function Data() {
     await attempt(async () => { await restoreCopy(store, copy.id); done(); });
   };
   const erase = async () => {
-    if (!(await confirm('Erase everything?', `This deletes your profile, history and photos from this phone${WEB ? ', including earlier copies' : ''}. Make a backup first if you might want them.`, 'Continue', true))) return;
+    if (!(await confirm('Erase everything?', `This deletes your profile, history and photos from this phone${WEB ? ', including earlier copies' : ''}.${cloud.account ? ' You’ll be signed out here. Your account and its backup are kept.' : ''} Make a backup first if you might want them.`, 'Continue', true))) return;
     if (!(await confirm('Are you sure?', 'There’s no way to undo this.', 'Erase everything', true))) return;
     await attempt(async () => { await eraseEverything(); router.replace('/onboarding'); });
   };
@@ -37,7 +40,7 @@ export default function Data() {
     : WEB ? 'Your data is saved inside this browser app, protected by your phone’s passcode. Deleting FitBritt from the Home Screen, or clearing website data, deletes it too. Only a backup file survives that.'
       : 'This build relies on your phone’s own protection, so keep a passcode on. The installed version of FitBritt adds its own encryption. Expo Go can’t.';
   return (
-    <Page title="Your data" subtitle="Everything lives on this phone. There’s no account, and nothing is uploaded.">
+    <Page title="Your data" subtitle={synced ? "Everything lives on this phone. An encrypted copy is kept in your account, and only your passphrase opens it." : "Everything lives on this phone. Nothing is uploaded."}>
       <Section title="Back up">
         {status && <Txt v="strong" color={status.lastBackup ? 'text' : 'warmText'}>{status.lastBackup ? `Last backup: ${when(status.lastBackup)}` : 'You haven’t made a backup yet.'}</Txt>}
         <Txt color="muted">Saves one file you can keep in Files or iCloud Drive. The file isn’t encrypted, so store it somewhere private.</Txt><ToggleRow title="Include photos" value={photos} onChange={setPhotos} last /><Button title="Export a backup" onPress={() => attempt(async () => { await exportBackup(s, photos); refresh(); })} /><Button kind="secondary" title="Restore from a backup" onPress={restore} /></Section>

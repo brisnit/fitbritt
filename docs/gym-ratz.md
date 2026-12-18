@@ -2,7 +2,20 @@
 
 A private workout partnership for two people. This is the plan, and a record of what exists so far.
 
-**Status:** local development only. The database schema, its security rules and 48 automated attack tests run against a local Supabase stack in Docker. The partner rules are a pure module with tests. Nothing is deployed, and the production app has not changed. No accounts exist, and no real data has left any device.
+**Status, 18 December 2026:** phase 1 (accounts) is built and tested against a local Supabase stack, on the `gym-ratz-phase-1` branch. It covers:
+
+- passwordless email codes
+- a sign-in that lasts until you sign out
+- display name and a private profile photo
+- optional guest mode
+- encrypted backup with consent
+- three-way sync between devices
+- account isolation
+- export and deletion
+
+It's waiting for the preview project. Setup steps are in [gym-ratz-setup.md](gym-ratz-setup.md). Production has no accounts.
+
+**Earlier status:** local development only. The database schema, its security rules and 48 automated attack tests run against a local Supabase stack in Docker. The partner rules are a pure module with tests. Nothing is deployed, and the production app has not changed. No accounts exist, and no real data has left any device.
 
 **Needs your approval before going further:**
 
@@ -85,10 +98,16 @@ Defined in [the migration](../supabase/migrations/20261218000000_gym_ratz.sql).
 ## 4. Authentication
 
 - **Email sign-in with a one-time code or magic link.** There is no password to forget, and recovery is simply signing in again by email.
+- **Codes, not links.** On iPhone, a sign-in link opens Safari instead of the Home Screen app, so FitBritt emails a six-digit code and the app asks for it.
 - A **display name** is required (1–40 characters). A photo is optional and stored privately, shown only to an active partner.
 - **Preferences** stay on the device. Only the sharing choices live on the server, because the server must enforce them.
 - **No searchable profiles.** You can't look anyone up by name or email. The only way to connect is an invitation you send through the share sheet, a copied link or a QR code. Accepting it requires being signed in.
-- **Production needs a custom SMTP sender.** Supabase's built-in email is for testing, with tight limits. A free tier sender such as Resend (3,000 emails a month, 100 a day) is plenty for two people.
+- **A custom email sender is needed, even for the preview.** Supabase's built-in email:
+  - sends only to the project's own team
+  - allows 2 emails an hour
+  - since June 2026, can't change a free project's email wording, so it can only send a link
+
+  The free route that needs no web domain is a dedicated FitBritt Gmail account using a Google app password over SMTP. Resend needs a domain you own, and a domain is a yearly cost that needs approval first.
 - **Sessions** use Supabase's short-lived access tokens with refresh. On the web, they're kept in the browser's storage for this site. On native, they'd be kept in SecureStore.
 
 ## 5. Privacy and data migration
@@ -128,7 +147,7 @@ Checked against the official pricing pages on 18 December 2026. Confirm before a
 | Item | Free option | If outgrown |
 | --- | --- | --- |
 | Supabase | **Free plan: $0.** 50,000 monthly active users, 500 MB database, 1 GB file storage, 5 GB egress, up to 2 active projects. **Pauses after 1 week without activity.** No backups. | Pro: **$25/month**. No pausing, daily backups, 8 GB database. |
-| Email sender (Resend) | **Free: $0.** 3,000 a month, 100 a day. | Paid plans from about $20/month. Not needed for two people. |
+| Email sender (dedicated Gmail over SMTP) | **Free: $0.** About 500 emails a day. No domain needed. | A domain plus a sender such as Resend, if FitBritt ever grows beyond friends. That's a yearly domain cost, so it needs approval. |
 | Vercel | Already in use on your personal account. No change. | — |
 
 **Expected cost for two people is $0 a month.** The catch is that a free project pauses after a quiet week. It wakes when restored from the dashboard, and live workouts won't work while it's paused. If that becomes annoying, Pro at $25 a month is the fix. That's your decision; nothing will be bought without your approval.
@@ -140,8 +159,8 @@ Each phase ships behind an off-by-default Gym Ratz switch, with full regression 
 | Phase | What | Status |
 | --- | --- | --- |
 | 0 | Audit, plan, local schema, RLS, attack tests, partner rules | **Done locally** |
-| 1 | Accounts: sign-in screen, display name, encrypted backup with consent, export, delete account | Next. Needs the Supabase project and email sender approved |
-| 2 | Partnerships: invite by share sheet, link or QR; accept, decline, revoke, remove and block; sharing switches. Gym Ratz card on Workout | After 1 |
+| 1 | Accounts: sign-in with an email code, persistent sign-in, display name and photo, guest mode, encrypted backup with consent, sync between devices, account isolation, export and deletion | **Built and tested locally.** The preview needs the Supabase project (see the setup guide) |
+| 2 | Partnerships: invite by text message, email, share sheet, link or QR; accept, decline, revoke, remove and block; sharing switches. Gym Ratz card on Workout | **Prepared.** The schema and its tests are ready, and so are the link, message and expiry helpers ([invite.ts](../src/domain/invite.ts)) |
 | 3 | Plans: propose, accept, suggest another time, cancel and weekly repeat, respecting time zones, quiet hours, Shabbat and the weekly rhythm. The five nudges, each optional | After 2 |
 | 4 | Live workouts: Train Together, Alternating Sets, Parallel. Each person's own rest timer and entries. Continue alone if disconnected, then merge | After 3 |
 | 5 | Strength for Life in pairs: same pattern, each person's own exercise and numbers. Paused with no reason shown | With 4 |
@@ -149,6 +168,25 @@ Each phase ships behind an off-by-default Gym Ratz switch, with full regression 
 | 7 | Privacy review: rerun the attack tests against the real project, check that revoking cuts access in the app, review the sharing screen | Before launch |
 | 8 | Design: geometric rat mark built from the incremental block motif, charcoal and lime, one-handed controls | Through 2 to 6 |
 | 9 | Two fictional test accounts covering every scenario, full regression run, then your approval to ship | Before launch |
+
+**Phase 2 plan: invitations.** Every channel carries the same single-use link, `/join#token`. The token sits after the `#`, so it never reaches a server log.
+
+| Channel | How it works | Cost |
+| --- | --- | --- |
+| Text message | Opens Messages with the invitation filled in (`sms:`). You choose who gets it | $0, sent from your own phone |
+| Email | Opens your mail app with subject and text filled in (`mailto:`) | $0, sent from your own email |
+| Share sheet | The phone's own share menu: AirDrop, WhatsApp, Signal and so on | $0 |
+| Copy link | Copies the link | $0 |
+| QR code | Shown full screen for the other person to scan. Drawn on the device, so no outside service sees the link | $0. Needs a small open-source QR library, still to be chosen |
+
+Invitations go out through your own apps, so FitBritt never needs your partner's phone number or email address. The partner then needs a FitBritt account to accept, which uses the same sign-in codes as phase 1. That's why the email sender has to be set up before two people can test phase 2.
+
+**One-phone partner mode** (added to the roadmap): two people training together with only one phone, for example when a partner doesn't use FitBritt yet.
+
+- The phone owner's workout and history work as usual.
+- The partner appears as a guest. Their sets are counted on screen during the session, and afterwards they're offered as a summary to hand over or discard.
+- Nothing is written into the owner's history as the guest's, and the guest's numbers never shape the owner's recommendations.
+- It works fully offline and needs no account.
 
 **Shabbat and rhythm:** shared plans and nudges go through the same quiet-time rules as reminders. Nothing is proposed or nudged during Shabbat Mode, and a partner sees "resting" rather than any detail.
 

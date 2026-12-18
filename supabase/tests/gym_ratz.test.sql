@@ -42,8 +42,7 @@ reset role;
 
 -- ── Private backup ──
 select pg_temp.act('ava');
-insert into public.private_backups (user_id, salt, iv, wrapped_key, key_iv, ciphertext)
-  values ('00000000-0000-4000-a000-00000000000a', 'c2FsdHNhbHRzYWx0c2FsdA', 'aXZpdml2aXZpdml2', 'd3JhcHBlZA', 'aXZpdml2aXZpdml2', 'Y2lwaGVydGV4dA');
+select public.save_backup(0, 'c2FsdHNhbHRzYWx0c2FsdA', 'aXZpdml2aXZpdml2', 'd3JhcHBlZA', 'aXZpdml2aXZpdml2', 'Y2lwaGVydGV4dA');
 select is((select count(*) from public.private_backups), 1::bigint, 'Ava sees her own backup');
 reset role;
 

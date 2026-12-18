@@ -66,8 +66,16 @@ Strength for life.
 
 **GYM RATZ. Better together.** A private workout partnership for two. See [gym-ratz.md](gym-ratz.md).
 
-- Done locally: the schema, row-level security, 48 database attack tests, and partner rules (merging after a dropped connection, whose turn it is, milestones).
-- Waiting on approval: a free Supabase project under your personal account, an email sender for sign-in codes, and shipping sign-in to production.
+- **Phase 1, accounts:** built and tested locally on the `gym-ratz-phase-1` branch. It covers:
+  - passwordless email codes, staying signed in, and a display name and photo
+  - guest mode
+  - encrypted backup that needs your consent
+  - sync between devices, with each account kept separate
+  - export and deletion
+
+  65 database security tests and two-device browser tests pass. The preview is waiting on the FitBritt Supabase project and email sender (see gym-ratz-setup.md). Production has no accounts.
+- **Phase 2, invitations:** prepared. Invites go by text message, email, share sheet, link or QR code through your own apps, at no cost. The link's token never reaches a server.
+- **One-phone partner mode:** train together when only one person has the phone. The guest's sets are kept apart from your history and never shape your recommendations.
 - Then: accounts, invitations, shared plans, live workouts (Train Together, Alternating Sets, Parallel), and a shared dashboard.
 - Private by default, and nobody inherits a partner's weights, restrictions or approvals.
 

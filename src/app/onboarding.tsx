@@ -1,3 +1,5 @@
+import { seedDemo } from '../data/demo';
+import { CLOUD, PREVIEW } from '../services/cloud/config';
 import { useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
@@ -132,7 +134,9 @@ export default function Onboarding() {
         id === 'welcome' ? <>
           <Button big title="Let’s set it up" onPress={begin} />
           <Button kind="secondary" title="Restore from a backup" onPress={restore} />
-          <Button kind="quiet" title="Look around with sample data" onPress={() => { void attempt(() => setDemo(true)); }} />
+          {CLOUD && <Button kind="secondary" title="I already have a FitBritt account" onPress={() => router.push('/sign-in')} />}
+          {PREVIEW ? <Button kind="quiet" title="Start with sample data (preview)" onPress={() => { void attempt(async () => { await seedDemo(store, new Date()); router.replace('/'); }); }} />
+            : <Button kind="quiet" title="Look around with sample data" onPress={() => { void attempt(() => setDemo(true)); }} />}
         </> : id === 'reminders' ? <>
           <Button title="Turn on reminders" disabled={busy} onPress={() => finish(true)} />
           <Button kind="quiet" title="Not now" disabled={busy} onPress={() => finish(false)} />

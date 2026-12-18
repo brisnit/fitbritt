@@ -1,12 +1,14 @@
 import { useRouter } from 'expo-router';
-import { Bell, BellRing, CalendarDays, Clock, Database, HeartPulse, Moon, Ruler, Salad } from 'lucide-react-native';
+import { Bell, BellRing, CalendarDays, Clock, Database, HeartPulse, Moon, Ruler, Salad, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Button, SavedField, Page, Row, Section, Segments, ToggleRow, Txt } from '../components/ui';
 import { shortVersion, UPDATE_TEXT, useUpdate } from '../components/update';
 import type { ThemeMode, Units } from '../domain/types';
 import { CM_PER_IN, formatHeight, formatNumber, parseWeight, toDisplayWeight, weightUnit } from '../domain/units';
+import { CLOUD } from '../services/cloud/config';
 import { applyUpdate, checkForUpdates, WEB } from '../services/platform';
+import { useCloud } from '../state/cloud';
 import { notify, useApp } from '../state/app';
 import * as sel from '../state/selectors';
 import { space } from '../theme';
@@ -15,6 +17,7 @@ export default function Profile() {
   const { s, actions, attempt, demo, setDemo } = useApp();
   const router = useRouter();
   const p = sel.profile(s); const prefs = sel.prefs(s);
+  const cloud = useCloud();
   const weight = (key: 'startingKg' | 'goalKg') => (text: string) => {
     if (!text.trim()) { void attempt(() => actions.updateProfile({ [key]: null })); return; }
     const r = parseWeight(text, prefs.units);
@@ -30,6 +33,7 @@ export default function Profile() {
     <Page title={p.firstName || 'Your profile'}>
       {demo && <View style={{ marginTop: space.l }}><Button kind="warm" title="Leave demo mode" onPress={() => attempt(async () => { await setDemo(false); router.replace('/'); })} /></View>}
       <Section gap={0}>
+        {CLOUD && <Row icon={UserRound} title="Account" detail={cloud.account ? cloud.profile?.displayName ?? cloud.account.email : 'Optional. Backup, sync and Gym Ratz'} onPress={() => router.push('/account')} />}
         <Row icon={CalendarDays} title="My Weekly Rhythm" detail="Each day of the week, its own plan" onPress={() => router.push('/rhythm')} />
         <Row icon={Moon} title={sel.restSettings(s).wording === 'shabbat' ? 'Shabbat Mode' : 'Weekly rest'} detail={sel.restSettings(s).enabled ? 'On' : 'Off'} onPress={() => router.push('/rest')} />
         <Row icon={Clock} title="Schedule" detail="Weekly goal, gym days, meals and sleep" onPress={() => router.push('/schedule')} />

@@ -18,7 +18,7 @@ const defOf = (name: Name) => ALL_TABLES[name] as unknown as TableDef<Row>;
 const SCHEMA = MIGRATIONS.length;
 const KEEP_COPIES = 5;
 
-export interface SafetyCopy { id: string; savedAt: string; reason: 'daily' | 'restore' | 'update' }
+export interface SafetyCopy { id: string; savedAt: string; reason: 'daily' | 'restore' | 'update' | 'account' }
 interface StoredCopy extends SafetyCopy { schema: number; tables: TableRows }
 
 const empty = (): Tables => Object.fromEntries(NAMES.map((n) => [n, new Map()])) as unknown as Tables;

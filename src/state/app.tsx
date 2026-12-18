@@ -3,6 +3,8 @@ import { Alert, AppState } from 'react-native';
 import type { Snapshot, Store } from '../data/store';
 import { seedDemo } from '../data/demo';
 import { deleteKey, deleteStore, isDemo, openStore, setDemoFlag } from '../services/database';
+import { forgetThisDevice } from '../services/cloud/account';
+import { CLOUD } from '../services/cloud/config';
 import { clearExports } from '../services/files';
 import { setHaptics } from '../services/haptics';
 import { forgetReminders, setupNotifications, syncNotifications } from '../services/notifications';
@@ -74,6 +76,7 @@ export function AppProvider({ children, loading, failed }: { children: ReactNode
   }, [load]);
   const erase = useCallback(() => swap(async () => {
     await forgetReminders();
+    if (CLOUD) await forgetThisDevice();
     for (const demo of [false, true]) await deleteStore(demo).catch((e) => { if (WEB) throw e; }); // On a phone, a missing file is fine here.
     await deleteAllPhotos();
     await deleteKey();

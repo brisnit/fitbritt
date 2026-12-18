@@ -47,3 +47,12 @@ export async function shareText(message: string): Promise<'shared' | 'copied'> {
   await Share.share({ message });
   return 'shared';
 }
+
+/** Hands a JSON file to the share sheet, then removes the copy. */
+export async function saveJson(name: string, data: unknown): Promise<void> {
+  const file = new File(Paths.cache, name.startsWith('fitbritt-backup-') ? name : `fitbritt-backup-${name}`);
+  if (file.exists) file.delete();
+  file.create();
+  file.write(JSON.stringify(data, null, 2));
+  try { await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json' }); } finally { if (Platform.OS === 'ios') clearExports(); }
+}

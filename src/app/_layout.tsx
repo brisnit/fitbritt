@@ -20,6 +20,7 @@ import { handleResponse, onNotificationResponse } from '../services/notification
 import { prune } from '../services/downloads';
 import { onOpenUrl, reloadApp, started, WEB } from '../services/platform';
 import { AppProvider, confirm, useApp } from '../state/app';
+import { CloudProvider } from '../state/cloud';
 import * as sel from '../state/selectors';
 import { space, useTheme } from '../theme';
 
@@ -36,7 +37,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AppProvider loading={<Loading />} failed={(message, retry, erase) => <Failed message={message} retry={retry} erase={erase} />}>
-          <Navigator />
+          <CloudProvider><Navigator /></CloudProvider>
         </AppProvider>
         {WEB && <DialogHost />}
       </SafeAreaProvider>
@@ -84,7 +85,9 @@ function Failed({ message, retry, erase }: { message: string; retry: () => void;
   );
 }
 
-const SHEETS = ['check-in', 'log-weight', 'log-visit', 'log-food', 'what-to-eat', 'rough-day', 'move-workout', 'reminder', 'modify', 'range', 'downloads', 'exercise-history', 'strength-for-life', 'rhythm-day', 'log-activity'];
+const SHEETS = ['check-in', 'log-weight', 'log-visit', 'log-food', 'what-to-eat', 'rough-day', 'move-workout', 'reminder', 'modify', 'range', 'downloads', 'exercise-history', 'strength-for-life', 'rhythm-day', 'log-activity', 'sign-in', 'backup-setup'];
+/** Reachable before onboarding, so a new device can sign in and bring its data down. */
+const OPEN = ['/onboarding', '/install', '/sign-in', '/account', '/backup-setup'];
 
 function Navigator() {
   const { c, mode } = useTheme();
@@ -125,7 +128,7 @@ function Navigator() {
       </Stack>
       {WEB && mode === 'light' && <StatusBarStrip />}
       {WEB && onboarded && <UpdateBanner />}
-      {!onboarded && path !== '/onboarding' && path !== '/install' && <Redirect href="/onboarding" />}
+      {!onboarded && !OPEN.includes(path) && <Redirect href="/onboarding" />}
     </>
   );
 }
