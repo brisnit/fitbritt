@@ -59,8 +59,17 @@ Strength for life.
 - Automatic activity tracking.
 - Post-workout check-ins for energy, knee comfort, difficulty and confidence.
 - A monthly reflection on mobility and functional progress.
-- Secure, encrypted cloud backup and sync.
+- Secure cloud backup, encrypted on the device first. This is part of Gym Ratz phase 1.
 - An original, FitBritt-branded 3D anatomical exercise library.
+
+## Planned • Gym Ratz
+
+**GYM RATZ. Better together.** A private workout partnership for two. See [gym-ratz.md](gym-ratz.md).
+
+- Done locally: the schema, row-level security, 48 database attack tests, and partner rules (merging after a dropped connection, whose turn it is, milestones).
+- Waiting on approval: a free Supabase project under your personal account, an email sender for sign-in codes, and shipping sign-in to production.
+- Then: accounts, invitations, shared plans, live workouts (Train Together, Alternating Sets, Parallel), and a shared dashboard.
+- Private by default, and nobody inherits a partner's weights, restrictions or approvals.
 
 ## Device checks
 
