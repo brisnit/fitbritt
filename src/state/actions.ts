@@ -139,6 +139,18 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
     deleteMeasurement: (id: string) => store.write((r) => r.measurements.remove(id)),
     addPhoto: (file: string, note = '') => store.write((r) => r.photos.put({ id: newId('p'), date: todayKey(), file, note })),
     deletePhoto: (id: string) => store.write((r) => r.photos.remove(id)),
+    recordWin: (input: string, date: DateKey) => store.write(async (r) => {
+      const title = input.trim();
+      if (!title || title.length > 140) throw new Error('Describe your win in 1–140 characters.');
+      if (date > todayKey()) throw new Error('Choose today or an earlier day.');
+      const matches = s().milestones.filter(m => m.kind === 'personal' && m.title.toLowerCase() === title.toLowerCase());
+      if (matches.some(m => m.achievedOn === date)) return;
+      const pending = matches.find(m => !m.achievedOn);
+      await r.milestones.put({
+        id: pending?.id ?? newId('m'), kind: 'personal', title, targetKg: null,
+        achievedOn: date, celebrated: false, userDefined: true,
+      });
+    }),
     async addMilestone(title: string, targetKg: number | null) {
       await store.write((r) => r.milestones.put({
         id: newId('m'), kind: targetKg === null ? 'personal' : 'weight-target', title: title.trim(), targetKg, achievedOn: null, celebrated: false, userDefined: true,

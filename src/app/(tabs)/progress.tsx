@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { TabScreen } from '../../components/tabScreen';
 import { Button, Empty, LinkText, Row, Section, Segments, Txt } from '../../components/ui';
+import { EverydayWins } from "../../components/everydayWins";
 import { WeightChart } from '../../components/weightChart';
 import { addDays, weekStart } from '../../domain/dates';
 import { milestoneTitle } from '../../domain/milestones';
@@ -70,6 +71,7 @@ export default function Progress() {
         </View>
       )}
 
+      <EverydayWins />
       <Section title="At the gym">
         <Grid>
           <Stat label="Gym visits" value={String(new Set(visits.map((v) => v.date)).size)} />
