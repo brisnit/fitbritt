@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Photo } from '../components/photo';
 import { Button, Choices, Field, LinkText, Page, Section, Txt, goBack } from '../components/ui';
+import { handsOf, isFreeWeight, kindOf, usesWeight } from '../domain/library';
 import type { LoadUnit, WeightSource } from '../domain/types';
+import { loadText } from '../components/exerciseBits';
 import { deletePhotoFile, pickPhoto } from '../services/photos';
 import { confirm, useApp } from '../state/app';
 import * as sel from '../state/selectors';
@@ -29,10 +31,17 @@ export default function MachineForm() {
   const [source, setSource] = useState<WeightSource>(old?.recommendedLoad ? 'professional' : 'self');
   const [needsHelp, setNeedsHelp] = useState(old?.needsHelp || help === '1');
   const [photo, setPhoto] = useState(machine?.photo ?? null);
+  const free = !!ex && isFreeWeight(ex);
+  const noSeat = !!ex && !['machine', 'cable'].includes(kindOf(ex));
+  const hands = ex ? handsOf(ex) : 'two';
+  const bell = ex?.equipment.includes('Kettlebell') ? 'kettlebell' : 'dumbbell';
+  const [count, setCount] = useState<number>(old?.count ?? (hands === 'two' && bell === 'dumbbell' ? 2 : 1));
+  const owned = sel.prefs(s).kettlebells.filter((k) => k.unit === unit);
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (v: string) => { setF({ ...f, [k]: v }); setError(null); };
   if (!ex) return <Page title="Machine not found"><Txt color="muted">It may have been removed.</Txt></Page>;
+  if (!usesWeight(ex)) return <Page title={ex.name}><Txt color="muted">This one uses your body weight, so there’s nothing to set up.</Txt></Page>;
 
   const save = async () => {
     const load = needsHelp ? null : num(f.load);
@@ -42,12 +51,12 @@ export default function MachineForm() {
       const saved = await actions.saveMachine({
         machine: { id, exerciseId: ex.id, name: f.name, gym: f.gym.trim(), manufacturer: f.manufacturer.trim(), identifier: f.identifier.trim(), notes: f.notes.trim(), photo },
         settings: {
-          seat: f.seat.trim(), pin: f.pin.trim(), unit, increment: steps.length === 1 ? steps[0] : null, availableLoads: steps.length > 1 ? steps : [],
+          seat: noSeat ? '' : f.seat.trim(), pin: noSeat ? '' : f.pin.trim(), unit, count: free ? count : null, increment: steps.length === 1 ? steps[0] : null, availableLoads: steps.length > 1 ? steps : [],
           recommendedLoad: source === 'professional' ? load : old?.recommendedLoad ?? null, approvedSets: num(f.sets), approvedReps: num(f.reps), needsHelp,
         },
         workingLoad: load, source,
       });
-      if (session && sel.activeSession(s)) await actions.dispatch({ type: 'use-machine', machineId: saved, load: load ?? working, unit, ...(num(f.sets) ? { sets: num(f.sets)! } : {}), ...(num(f.reps) ? { reps: num(f.reps)! } : {}) });
+      if (session && sel.activeSession(s)) await actions.dispatch({ type: 'use-machine', machineId: saved, load: load ?? working, unit, ...(free ? { count } : {}), ...(num(f.sets) ? { sets: num(f.sets)! } : {}), ...(num(f.reps) ? { reps: num(f.reps)! } : {}) });
       goBack();
     });
   };
@@ -61,23 +70,28 @@ export default function MachineForm() {
           <Txt color="muted">Save the seat position now if you like. Add the weight once you’ve worked it out together.</Txt>
           <LinkText title="I have a weight now" onPress={() => { setNeedsHelp(false); setSource('professional'); }} />
         </> : <>
-          <Field label="Weight you’re comfortable with" value={f.load} onChangeText={set('load')} keyboardType="decimal-pad" suffix={unit} error={error} hint="One you’ve already used with good control. Not your best, just your usual." />
+          {free && hands === 'either' && <Choices<number> options={[{ id: 1, label: `One ${bell}` }, { id: 2, label: `Two ${bell}s` }]} value={count} onChange={setCount} />}
+          <Field label={free ? `Weight of ${count === 2 ? 'each' : 'the'} ${bell}` : 'Weight you’re comfortable with'} value={f.load} onChangeText={set('load')} keyboardType="decimal-pad" suffix={unit} error={error}
+            hint={free && count === 2 && num(f.load) ? `${loadText(num(f.load), unit, 2)}. One you’ve already used with good control.` : 'One you’ve already used with good control. Not your best, just your usual.'} />
+          {bell === 'kettlebell' && owned.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+            {owned.map((k) => <Button key={k.load} kind={num(f.load) === k.load ? 'primary' : 'secondary'} title={`${k.load} ${k.unit}${k.count > 1 ? ` (${k.count} owned)` : ''}`} onPress={() => set('load')(String(k.load))} />)}
+          </View>}
           <Choices<LoadUnit> options={[{ id: 'lb', label: 'Pounds' }, { id: 'kg', label: 'Kilograms' }]} value={unit} onChange={setUnit} />
           <Choices<WeightSource> options={[{ id: 'self', label: 'I know it works for me' }, { id: 'professional', label: 'A trainer or clinician set it' }]} value={source} onChange={setSource} />
           <LinkText title="I need help establishing a starting weight" onPress={() => setNeedsHelp(true)} />
         </>}
       </Section>
-      <Section title="Setup">
+      {!noSeat && <Section title="Setup">
         <View style={{ flexDirection: 'row', gap: space.m }}>
           <View style={{ flex: 1 }}><Field label="Seat position" value={f.seat} onChangeText={set('seat')} /></View>
           <View style={{ flex: 1 }}><Field label="Pin position" value={f.pin} onChangeText={set('pin')} /></View>
         </View>
         <Txt v="small" color="muted">{ex.seat}</Txt>
         <Field label="Weight steps" value={f.steps} onChangeText={set('steps')} keyboardType="numbers-and-punctuation" placeholder="10" hint="The gap between plates, like 10. If they’re uneven, list them: 10, 25, 40." />
-      </Section>
+      </Section>}
       {more ? (
         <Section title="Details">
-          <Field label="Machine name" value={f.name} onChangeText={set('name')} />
+          <Field label={noSeat ? 'Setup name' : 'Machine name'} value={f.name} onChangeText={set('name')} />
           <Field label="Gym" value={f.gym} onChangeText={set('gym')} />
           <Field label="Brand" value={f.manufacturer} onChangeText={set('manufacturer')} />
           <Field label="Number or label on the machine" value={f.identifier} onChangeText={set('identifier')} />
@@ -93,7 +107,7 @@ export default function MachineForm() {
           </View>
         </Section>
       ) : <View style={{ marginTop: space.l }}><LinkText title="Add gym, brand, notes or a photo" onPress={() => setMore(true)} /></View>}
-      {machine && !session && <Button style={{ marginTop: space.xl }} kind="quiet" title="Remove this machine" onPress={async () => { if (await confirm('Remove this machine?', 'Your past workouts on it stay in your history.', 'Remove', true) && await attempt(() => actions.archiveMachine(machine))) goBack(); }} />}
+      {machine && !session && <Button style={{ marginTop: space.xl }} kind="quiet" title={noSeat ? 'Remove this setup' : 'Remove this machine'} onPress={async () => { if (await confirm('Remove this machine?', 'Your past workouts on it stay in your history.', 'Remove', true) && await attempt(() => actions.archiveMachine(machine))) goBack(); }} />}
     </Page>
   );
 }

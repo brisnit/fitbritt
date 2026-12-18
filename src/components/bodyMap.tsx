@@ -14,11 +14,13 @@ const FRONT: Shape[] = [
   ['shoulders', 'M45 37L34 41L29 50L33 54L42 46Z'], ['chest', 'M57 46H44L35 54L38 68L48 72L57 69Z'], ['biceps', 'M28 56L22 60L19 78L24 82L29 66Z'],
   ['core', 'M57 74L41 75L40 98L45 118L57 120Z'], ['quads', 'M36 130L48 128L52 140L51 176L45 186L38 182L34 150Z'],
   ['inner thighs', 'M50 128H57.5V140L55 164L53 160L53 140Z'], ['outer hips', 'M34 112L39 110L42 124L35 128Z'], ['calves', 'M40 196L50 196L51 216L47 230L42 226Z'],
+  ['forearms', 'M19 84L24 86L21 104L16 114L12 112L15 96Z'],
 ];
 const BACK: Shape[] = [
   ['shoulders', 'M45 37L34 41L29 50L33 54L42 46Z'], ['upper back', 'M57 40H47L42 50L46 66L57 78Z'], ['lats', 'M41 54L35 58L37 82L46 96L56 88V82L45 70Z'],
   ['triceps', 'M28 56L22 60L19 80L24 84L29 66Z'], ['glutes', 'M57 112H42L36 124L38 142L50 146L57 140Z'], ['hamstrings', 'M37 148L55 150L53 178L49 188L40 186L36 166Z'],
   ['calves', 'M40 194L51 194L52 212L47 226L42 222Z'], ['outer hips', 'M34 112L39 108L38 122L34 130Z'],
+  ['lower back', 'M57 82L48 94L45 108H57Z'], ['forearms', 'M19 86L24 88L21 104L16 114L12 112L15 96Z'],
 ];
 
 function Figure({ shapes, primary, secondary }: { shapes: Shape[]; primary: Muscle[]; secondary: Muscle[] }) {

@@ -16,6 +16,7 @@ import { DialogHost } from '../components/dialogHost';
 import { StatusBarStrip } from '../components/statusBarStrip';
 import { Button, Txt } from '../components/ui';
 import { handleResponse, onNotificationResponse } from '../services/notifications';
+import { prune } from '../services/downloads';
 import { onOpenUrl, reloadApp, started, WEB } from '../services/platform';
 import { AppProvider, confirm, useApp } from '../state/app';
 import * as sel from '../state/selectors';
@@ -82,7 +83,7 @@ function Failed({ message, retry, erase }: { message: string; retry: () => void;
   );
 }
 
-const SHEETS = ['check-in', 'log-weight', 'log-visit', 'log-food', 'what-to-eat', 'rough-day', 'move-workout', 'reminder'];
+const SHEETS = ['check-in', 'log-weight', 'log-visit', 'log-food', 'what-to-eat', 'rough-day', 'move-workout', 'reminder', 'modify', 'range', 'downloads', 'exercise-history'];
 
 function Navigator() {
   const { c, mode } = useTheme();
@@ -102,6 +103,7 @@ function Navigator() {
   }, [onboarded, store, actions, router, attempt]);
 
   useEffect(started, []);
+  useEffect(() => { void prune().catch(() => undefined); }, []);
   useEffect(() => onOpenUrl((url) => router.navigate(url as Href)), [router]);
 
   // A day never starts blank: if nothing is planned for today, line up three meals.

@@ -10,14 +10,14 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   units: 'imperial', theme: 'dark', hideWeight: false, workoutDays: [1, 3, 5], weeklyTarget: 3, workoutTime: h(17), wakeTime: h(7),
   bedTime: h(22, 30), breakfastTime: h(8), lunchTime: h(12, 30), dinnerTime: h(18, 30), sweetTime: h(20),
   afternoonTime: h(15), eveningTime: h(21, 30), foodLikes: [], foodDislikes: [], equipment: [], gymName: '',
-  haptics: true, warmupMinutes: 7,
+  haptics: true, warmupMinutes: 7, kettlebells: [],
 };
 
 /** Cautious until told otherwise: no clearance assumed, no load progression, no sauna. */
 export const DEFAULT_HEALTH: HealthRestrictions = {
   heartCondition: false, dizziness: false, medicationLimits: false, recentEvent: false, joints: [], clearance: 'unsure',
   trackOnly: false, blockedExercises: [], clinicianNotes: '', progressionApproved: false, saunaCleared: false,
-  saunaMinutes: 10, allergens: [], customAllergies: [], dietNeeds: [],
+  saunaMinutes: 10, allergens: [], customAllergies: [], dietNeeds: [], kneeRange: null, rangePrefs: [],
 };
 
 export const DEFAULT_NOTIFICATIONS: NotificationPreferences = {

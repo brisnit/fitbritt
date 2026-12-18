@@ -1,12 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ClipboardList, HeartPulse, Map as MapIcon, SlidersHorizontal } from 'lucide-react-native';
+import { ClipboardList, Download, Dumbbell, HeartPulse, Map as MapIcon, Ruler, SlidersHorizontal, TrendingUp } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { TabScreen } from '../../components/tabScreen';
 import { Button, Empty, LinkText, Panel, Press, Row, Section, Segments, Txt } from '../../components/ui';
 import { WeekBar } from '../../components/weekBar';
 import { formatDate, relativeDay } from '../../domain/dates';
-import { checkExercise } from '../../domain/safety';
+import { hasDemo } from '../../components/demo';
+import { preload } from '../../services/downloads';
 import { trimForShort } from '../../domain/session';
 import { useApp, useNow } from '../../state/app';
 import * as sel from '../../state/selectors';
@@ -32,7 +33,7 @@ export default function Workout() {
   const suitable = template ? sel.suitableItems(s, template.items) : [];
   const items = mode === 'short' ? trimForShort(suitable) : suitable;
   const history = s.sessions.filter((x) => x.status !== 'active').sort((a, b) => b.date.localeCompare(a.date) || b.startedAt.localeCompare(a.startedAt)).slice(0, 5);
-  const begin = () => attempt(async () => { await actions.startWorkout(mode, template?.id); router.push('/session'); });
+  const begin = () => attempt(async () => { const first = items[0]?.exerciseId; if (first && hasDemo(first)) preload(first); await actions.startWorkout(mode, template?.id); router.push('/session'); });
 
   return (
     <TabScreen title="Workout">
@@ -66,15 +67,15 @@ export default function Workout() {
               const ex = sel.exerciseById(s, item.exerciseId);
               if (!ex) return null;
               const built = sel.sessionItem(s, item);
-              const check = checkExercise(ex, sel.health(s), sel.prefs(s).equipment);
+              const check = sel.check(s, ex);
               return (
-                <Press key={item.exerciseId} onPress={() => router.push(`/exercise/${ex.id}`)} label={`${ex.name}, ${item.sets} sets of ${built.reps}. ${built.load ? `${built.load} ${built.unit}` : 'No weight set yet'}`}
+                <Press key={item.exerciseId} onPress={() => router.push(`/exercise/${ex.id}`)} label={`${ex.name}, ${item.sets} sets of ${built.reps}. ${!built.needsLoad ? 'No weights needed' : built.load ? `${built.count === 2 ? '2 × ' : ''}${built.load} ${built.unit}` : 'No weight set yet'}`}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 68, borderBottomWidth: i === items.length - 1 ? 0 : 1, borderBottomColor: c.line }}>
                   <View style={{ flex: 1, paddingVertical: space.s }}>
                     <Txt v="strong">{ex.name}</Txt>
                     <Txt v="small" color={check.level === 'caution' ? 'warmText' : 'muted'}>{check.level === 'caution' ? check.reasons[0] : `${mode === 'short' ? Math.min(built.sets, item.sets) : built.sets} sets of ${built.reps}`}</Txt>
                   </View>
-                  {built.load ? <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}><Txt v="title">{built.load}</Txt><Txt v="small" color="muted">{built.unit}</Txt></View> : <Txt v="small" color="accentText">Set up</Txt>}
+                  {!built.needsLoad ? <Txt v="small" color="muted">No weights</Txt> : built.load ? <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>{built.count === 2 && <Txt v="small" color="muted">2 ×</Txt>}<Txt v="title">{built.load}</Txt><Txt v="small" color="muted">{built.unit}</Txt></View> : <Txt v="small" color="accentText">Set up</Txt>}
                 </Press>
               );
             })}
@@ -100,8 +101,16 @@ export default function Workout() {
       )}
 
       <Section title="Set up" gap={0}>
-        <Row icon={SlidersHorizontal} title="My machines" detail="Seats, weights and notes" value={String(s.machines.filter((m) => !m.archived).length)} onPress={() => router.push('/machines')} />
-        <Row icon={MapIcon} title="Exercise library" detail="How to do each one, and what to swap" onPress={() => router.push('/exercises')} last />
+        <Row icon={SlidersHorizontal} title="My machines and weights" detail="Seats, weights and notes" value={String(s.machines.filter((m) => !m.archived).length)} onPress={() => router.push('/machines')} />
+        <Row icon={Ruler} title="Train within my range" detail="What suits your knees, balance and body" onPress={() => router.push('/range')} />
+        <Row icon={Download} title="Downloaded exercises" detail="Demonstrations for when you’re offline" onPress={() => router.push('/downloads')} last />
+      </Section>
+
+      <Section title="Explore" gap={0}>
+        <Row icon={MapIcon} title="Exercise library" detail="Search, filter, favourites" value={String(sel.library(s).length)} onPress={() => router.push('/exercises')} />
+        <Row icon={Dumbbell} title="Kettlebell workouts" detail="Collections you can do at home or the gym" onPress={() => router.push('/kettlebells')} />
+        <Row icon={TrendingUp} title="Deadlifts and hip hinges" detail="Twelve variations, side by side" onPress={() => router.push('/movements?family=hinge')} />
+        <Row icon={TrendingUp} title="Building toward squats" detail="Options to choose from, at your own pace" onPress={() => router.push('/movements?family=squat')} last />
       </Section>
 
       <Section title="Recent" action={history.length ? <LinkText title="See all" onPress={() => router.push('/history')} /> : undefined} gap={0}>

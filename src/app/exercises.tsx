@@ -1,24 +1,103 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Page, Row, Section } from '../components/ui';
-import { checkExercise } from '../domain/safety';
+import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { hasDemo } from '../components/demo';
+import { Button, Chip, Field, LinkText, Page, Row, Section, ToggleRow, Txt, goBack } from '../components/ui';
+import { KINDS, LEVELS, NO_FILTER, PATTERNS, activeFilters, matches, onGymList, usesWeight, type LibraryFilter } from '../domain/library';
+import type { Exercise, Muscle } from '../domain/types';
 import { useApp } from '../state/app';
 import * as sel from '../state/selectors';
+import { space } from '../theme';
 
+const MUSCLES: Muscle[] = ['chest', 'upper back', 'lats', 'shoulders', 'biceps', 'triceps', 'forearms', 'core', 'lower back', 'glutes', 'quads', 'hamstrings', 'outer hips', 'inner thighs', 'calves'];
+const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
+
+/**
+ * The exercise library. Browsing opens an exercise. With pick=1 it chooses what a new setup is for,
+ * and with to=<workout id> it adds the chosen exercise to that workout.
+ */
 export default function Exercises() {
-  const { pick } = useLocalSearchParams<{ pick?: string }>();
-  const { s } = useApp();
+  const { pick, to } = useLocalSearchParams<{ pick?: string; to?: string }>();
+  const { s, actions, attempt } = useApp();
   const router = useRouter();
-  const all = sel.library(s);
+  const [f, setF] = useState<LibraryFilter>(NO_FILTER);
+  const [open, setOpen] = useState(false);
+  const set = (p: Partial<LibraryFilter>) => setF({ ...f, ...p });
+  const equipment = sel.prefs(s).equipment;
+  const favorites = sel.favoriteExercises(s);
+  const ctx = {
+    favorites,
+    hasEquipment: (e: Exercise) => (onGymList(e) ? !equipment.length || equipment.includes(e.equipment) : e.equipment === 'Kettlebell' ? sel.prefs(s).kettlebells.length > 0 : true),
+    outside: (e: Exercise) => { const c = sel.check(s, e); return c.range ? c.reasons : []; },
+  };
+  const pool = sel.library(s).filter((e) => !pick || usesWeight(e));
+  const shown = pool.filter((e) => matches(e, f, ctx));
+  const hidden = f.range ? pool.filter((e) => matches(e, { ...f, range: false }, ctx)).length - shown.length : 0;
+  const template = to ? s.templates.find((t) => t.id === to) : null;
+  const count = activeFilters(f);
+
+  const choose = (e: Exercise) => {
+    if (pick) { router.replace(`/machine?exerciseId=${e.id}`); return; }
+    if (template) {
+      void attempt(async () => {
+        const per = e.measure === 'minutes' ? 10 : e.measure === 'seconds' ? 30 : 10;
+        await actions.addToTemplate(template.id, [{ exerciseId: e.id, sets: e.measure === 'minutes' ? 1 : 3, reps: per, restSec: 90 }]);
+        goBack();
+      });
+      return;
+    }
+    router.push(`/exercise/${e.id}`);
+  };
+  const detail = (e: Exercise) => {
+    const c = sel.check(s, e);
+    const bits = [c.level === 'ok' ? `Works your ${e.primary.join(' and ')}` : c.reasons[0], e.equipment !== 'None' ? e.equipment : null, hasDemo(e.id) ? 'Video' : null];
+    return bits.filter(Boolean).join(' · ');
+  };
+
   return (
-    <Page title={pick ? 'Which machine?' : 'Exercises'} subtitle={pick ? 'Choose what it’s for.' : 'Machines first, with a swap for each one.'}>
-      {([['upper', 'Upper body'], ['lower', 'Lower body'], ['core', 'Core']] as const).map(([region, title]) => (
-        <Section key={region} title={title} gap={0}>
-          {all.filter((e) => e.region === region).map((e, i, list) => {
-            const check = checkExercise(e, sel.health(s), sel.prefs(s).equipment);
-            return <Row key={e.id} title={e.name} detail={check.level === 'ok' ? `Works your ${e.primary.join(' and ')}` : check.reasons[0]} last={i === list.length - 1} onPress={() => (pick ? router.replace(`/machine?exerciseId=${e.id}`) : router.push(`/exercise/${e.id}`))} />;
-          })}
+    <Page title={pick ? 'What’s it for?' : template ? `Add to ${template.name}` : 'Exercise library'}
+      subtitle={pick ? 'Choose the exercise this setup is for.' : template ? `${template.items.length} of 10 exercises so far.` : `${pool.length} exercises. Bit by bit.`}>
+      <Field label="Search" value={f.q} onChangeText={(q) => set({ q })} placeholder="Name, muscle or equipment" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s, paddingVertical: space.s }}>
+        <Chip label="All" selected={!f.kind && !f.favorites} onPress={() => set({ kind: null, favorites: false })} />
+        <Chip label="Favourites" selected={f.favorites} onPress={() => set({ favorites: !f.favorites })} />
+        {KINDS.map((k) => <Chip key={k.id} label={k.label} selected={f.kind === k.id} onPress={() => set({ kind: f.kind === k.id ? null : k.id })} />)}
+      </ScrollView>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <LinkText title={open ? 'Hide filters' : count ? `Filters (${count})` : 'More filters'} onPress={() => setOpen(!open)} />
+        {(count > 0 || f.q || !f.range) && <LinkText title="Clear" onPress={() => setF(NO_FILTER)} />}
+      </View>
+
+      {open && <>
+        <Section title="Muscle"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+          {MUSCLES.map((m) => <Chip key={m} label={cap(m)} selected={f.muscle === m} onPress={() => set({ muscle: f.muscle === m ? null : m })} />)}
+        </View></Section>
+        <Section title="Movement"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+          {PATTERNS.map((p) => <Chip key={p.id} label={p.label} selected={f.pattern === p.id} onPress={() => set({ pattern: f.pattern === p.id ? null : p.id })} />)}
+        </View></Section>
+        <Section title="Experience and position"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+          {LEVELS.map((l) => <Chip key={l.id} label={l.label} selected={f.level === l.id} onPress={() => set({ level: f.level === l.id ? null : l.id })} />)}
+          <Chip label="Seated" selected={f.position === 'seated'} onPress={() => set({ position: f.position === 'seated' ? null : 'seated' })} />
+          <Chip label="Standing" selected={f.position === 'standing'} onPress={() => set({ position: f.position === 'standing' ? null : 'standing' })} />
+        </View></Section>
+        <Section gap={0}>
+          <ToggleRow title="Equipment I have" detail="Machines at your gym, and the kettlebells you own." value={f.mine} onChange={(mine) => set({ mine })} />
+          <ToggleRow title="Gentle on knees, hips, back and balance" detail="Low demands only, nothing on the floor or ballistic." value={f.gentle} onChange={(gentle) => set({ gentle })} />
+          <ToggleRow title="Within my range" detail="Hides movements outside your Train within my range settings." value={f.range} onChange={(range) => set({ range })} last />
         </Section>
-      ))}
+      </>}
+
+      {hidden > 0 && <Txt v="small" color="muted" style={{ marginTop: space.m }}>{hidden} {hidden === 1 ? 'exercise is' : 'exercises are'} hidden because {hidden === 1 ? 'it’s' : 'they’re'} outside your range. <Txt v="small" color="accentText" onPress={() => router.push('/range')}>Train within my range</Txt></Txt>}
+
+      <Section title={f.q || count ? `${shown.length} ${shown.length === 1 ? 'match' : 'matches'}` : 'All exercises'} gap={0}>
+        {shown.length ? shown.map((e, i) => (
+          <Row key={e.id} title={e.name} detail={detail(e)} value={favorites.includes(e.id) ? '♥' : undefined} last={i === shown.length - 1} onPress={() => choose(e)} />
+        )) : <View style={{ gap: space.s }}>
+          <Txt color="muted">Nothing matches that.</Txt>
+          <Button kind="secondary" title="Clear search and filters" onPress={() => setF(NO_FILTER)} />
+        </View>}
+      </Section>
+      {!pick && !template && <Txt v="small" color="muted" style={{ marginTop: space.l }}>{pool.filter((e) => hasDemo(e.id)).length} of {pool.length} have a video demonstration. The rest show the muscles worked and form tips.</Txt>}
     </Page>
   );
 }

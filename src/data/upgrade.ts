@@ -13,6 +13,13 @@ const STEPS: Record<number, Step> = {
   2: (t) => (t.preferences ? {
     ...t, preferences: (t.preferences as { workoutDays?: number[]; weeklyTarget?: number }[]).map((p) => ({ ...p, weeklyTarget: p.weeklyTarget ?? p.workoutDays?.length ?? 3 })),
   } : t),
+  // New settings start empty: no kettlebells, nothing extra filtered, machines hold no free weights.
+  3: (t) => ({
+    ...t,
+    ...(t.preferences && { preferences: (t.preferences as object[]).map((p) => ({ kettlebells: [], ...p })) }),
+    ...(t.health && { health: (t.health as object[]).map((h) => ({ kneeRange: null, rangePrefs: [], ...h })) }),
+    ...(t.machineSettings && { machineSettings: (t.machineSettings as object[]).map((m) => ({ count: null, ...m })) }),
+  }),
 };
 
 export const upgradeRows = (tables: TableRows, from: number): TableRows =>

@@ -9,7 +9,7 @@ import { latestWorking } from '../domain/progression';
 import { reviewLines, shouldSimplify } from '../domain/review';
 import { reduce, sessionOutcome, createSession, trimForShort, type SessionEvent, type SessionItem, type SessionState } from '../domain/session';
 import type {
-  CheckInKind, DayState, Fullness, GroceryItem, GymMachine, HealthRestrictions, MachineSettings, Meal, MealLogKind, MealSlot, Milestone, MoodLevel,
+  CheckInKind, DayState, ExerciseNote, Fullness, TemplateItem, WorkoutCollection, GroceryItem, GymMachine, HealthRestrictions, MachineSettings, Meal, MealLogKind, MealSlot, Milestone, MoodLevel,
   NotificationPreferences, NotificationRecord, Section, UserPreferences, UserProfile, WeekFeeling, WeightSource, WorkoutSession, WorkoutTemplate,
 } from '../domain/types';
 import { countsAsVisit, looksLikeSame, MAX_MINUTES } from '../domain/workoutSchedule';
@@ -295,24 +295,55 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
     }),
     archiveMachine: (m: GymMachine) => store.write((r) => r.machines.put({ ...m, archived: true })),
     saveTemplate: (t: WorkoutTemplate) => store.write((r) => r.templates.put(t)),
+    /** Adds exercises to a gym workout, skipping any already in it. Workouts hold up to 10. */
+    addToTemplate: (templateId: string, items: TemplateItem[]) => store.write(async (r) => {
+      const t = await r.templates.get(templateId);
+      if (!t) throw new Error('That workout no longer exists.');
+      const fresh = items.filter((i) => !t.items.some((x) => x.exerciseId === i.exerciseId));
+      if (t.items.length + fresh.length > 10) throw new Error(`${t.name} has room for ${Math.max(0, 10 - t.items.length)} more. Remove one first, or start this as its own session.`);
+      await r.templates.put({ ...t, items: [...t.items, ...fresh] });
+      return fresh.length;
+    }),
+
+    // ── Exercises: notes, favorites, collections ─────────────────────────
+    /** Changes one thing about an exercise, such as a favorite, a status or a setup note. */
+    updateNote: (exerciseId: string, p: Partial<Omit<ExerciseNote, 'exerciseId' | 'updatedAt'>>) => store.write(async (r) => {
+      await r.exerciseNotes.put({ ...sel.noteFor(s(), exerciseId), ...p, exerciseId, updatedAt: iso() });
+    }),
+    saveCollection: (c: Omit<WorkoutCollection, 'createdAt' | 'id'> & { id?: string }) => store.write(async (r) => {
+      if (!c.name.trim()) throw new Error('Give it a name.');
+      if (!c.items.length) throw new Error('Add at least one exercise.');
+      const id = c.id ?? newId('wc');
+      const old = await r.collections.get(id);
+      await r.collections.put({ ...c, id, name: c.name.trim(), createdAt: old?.createdAt ?? iso() });
+      return id;
+    }),
+    /** Deletes your own collection, or puts a built-in one back the way it came. */
+    removeCollection: (id: string) => store.write((r) => r.collections.remove(id)),
 
     // ── Workouts ─────────────────────────────────────────────────────────
-    startWorkout: (mode: 'full' | 'short', templateId?: string) => store.write(async (r) => {
+    /**
+     * Starts a gym workout, or with `from`, a collection or a single exercise. Anything outside the user's
+     * range or ruled out is swapped or left out, exactly as for a gym workout.
+     */
+    startWorkout: (mode: 'full' | 'short', templateId?: string, from?: { name: string; items: TemplateItem[]; warmup?: boolean }) => store.write(async (r) => {
       const snap = s();
       const g = sel.gate(snap);
       if (g.mode !== 'open') throw new Error(g.body);
-      if (sel.activeSession(snap)) return;
-      const t = snap.templates.find((x) => x.id === templateId) ?? sel.template(snap);
+      if (sel.activeSession(snap)) { if (from) throw new Error('A workout is already in progress. Finish or leave it first.'); return; }
+      const found = snap.templates.find((x) => x.id === templateId) ?? sel.template(snap);
+      const t = from ? { id: null, name: from.name, focus: '', items: from.items } : found;
       if (!t) throw new Error('Add a workout first.');
       const chosen = sel.suitableItems(snap, t.items);
+      if (!chosen.length) throw new Error('None of these fit your current settings. Check Train within my range, or pick other exercises.');
       const items = (mode === 'short' ? trimForShort(chosen) : chosen).map((i) => {
         const item = sel.sessionItem(snap, i);
         return mode === 'short' ? { ...item, sets: Math.min(item.sets, i.sets) } : item;
       });
       const now = clock().getTime();
-      const warmup = mode === 'short' ? 5 : sel.prefs(snap).warmupMinutes;
+      const warmup = from?.warmup === false ? 0 : mode === 'short' ? 5 : sel.prefs(snap).warmupMinutes;
       await r.sessions.put({
-        id: newId('s'), date: todayKey(), templateId: t.id, name: `${t.name}: ${t.focus}`, mode, status: 'active', startedAt: iso(), endedAt: null,
+        id: newId('s'), date: todayKey(), templateId: t.id, name: t.focus ? `${t.name}: ${t.focus}` : t.name, mode, status: 'active', startedAt: iso(), endedAt: null,
         minutes: null, stopReason: null, saunaMinutes: null, state: JSON.stringify(createSession(items, now, warmup)),
       });
     }),

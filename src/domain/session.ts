@@ -12,6 +12,10 @@ export interface SessionItem {
   /** Highest load the user has confirmed for this machine. Going above it needs a yes. */
   confirmedLoad: number | null;
   done: DoneSet[]; status: 'pending' | 'done' | 'skipped'; feel: Feel | null;
+  /** Free weights held at once. The load is always the weight of one. Missing in workouts saved before this. */
+  count?: number | null;
+  /** What the reps number counts. Missing means reps. */
+  measure?: 'reps' | 'seconds' | 'minutes';
 }
 export interface SessionState {
   phase: 'warmup' | 'lift' | 'feedback' | 'cooldown';
@@ -26,7 +30,7 @@ export type SessionEvent =
   | { type: 'undo-set' }
   | { type: 'set-load'; load: number; confirmed?: boolean }
   | { type: 'set-reps'; reps: number }
-  | { type: 'use-machine'; machineId: string; load: number | null; unit: LoadUnit; sets?: number; reps?: number }
+  | { type: 'use-machine'; machineId: string; load: number | null; unit: LoadUnit; sets?: number; reps?: number; count?: number | null }
   | { type: 'swap'; item: SessionItem }
   | { type: 'skip' }
   | { type: 'finish-early' }
@@ -88,11 +92,13 @@ export function reduce(s: SessionState, e: SessionEvent): SessionState {
         throw new NeedsConfirmation('Going above your confirmed weight needs a yes first.');
       }
       return replace(s, { load: e.load, confirmedLoad: e.confirmed ? Math.max(e.load, item.confirmedLoad ?? 0) : item.confirmedLoad });
-    case 'set-reps':
-      return replace(s, { reps: Math.min(30, Math.max(1, Math.round(e.reps))) });
+    case 'set-reps': {
+      const max = item.measure === 'seconds' ? 300 : item.measure === 'minutes' ? 60 : 30;
+      return replace(s, { reps: Math.min(max, Math.max(1, Math.round(e.reps))) });
+    }
     case 'use-machine':
       return replace(s, {
-        machineId: e.machineId, load: e.load, unit: e.unit, confirmedLoad: e.load,
+        machineId: e.machineId, load: e.load, unit: e.unit, confirmedLoad: e.load, ...(e.count !== undefined && { count: e.count }),
         sets: Math.max(e.sets ?? item.sets, item.done.length + 1), reps: e.reps ?? item.reps,
       });
     case 'swap': {

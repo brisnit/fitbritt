@@ -1,14 +1,18 @@
 import { Redirect, useRouter } from 'expo-router';
-import { HeartPulse, Info, Minus, Plus, Undo2, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, HeartPulse, Info, Minus, Plus, Undo2, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Demo, hasDemo } from '../components/demo';
+import { loadText, measureWord } from '../components/exerciseBits';
 import { Button, Chip, Field, IconButton, LinkText, Press, Row, Stepper, Txt } from '../components/ui';
 import { WARMUPS } from '../content/exercises';
 import { formatDuration, relativeDay } from '../domain/dates';
 import { nextLoad } from '../domain/progression';
-import { PAIN_STEPS, saunaAvailable, substitutes, activeHold } from '../domain/safety';
+import { isFreeWeight, tipsOf } from '../domain/library';
+import { PAIN_STEPS, saunaAvailable, activeHold } from '../domain/safety';
+import { preload } from '../services/downloads';
 import { restRemaining, setsDone, type SessionItem, type SessionState } from '../domain/session';
 import type { Feel } from '../domain/types';
 import { useStayAwake } from '../services/awake';
@@ -103,6 +107,11 @@ function Lift({ state, item, date, rest, panel, setPanel }: { state: SessionStat
   const go = (e: Parameters<typeof actions.dispatch>[0]) => attempt(() => actions.dispatch(e));
   const toggle = (p: Panel) => setPanel(panel === p ? 'none' : p);
   const review = item.done.length === 0 ? plan?.review : null;
+  const note = sel.noteFor(s, ex.id);
+  const showDemo = note.demo ? note.demo === 'open' : hasDemo(ex.id);
+  const unitWord = (n: number) => measureWord(item.measure, n);
+  const nextId = state.items.find((it, i) => i !== state.index && it.status === 'pending')?.exerciseId;
+  useEffect(() => { if (nextId && hasDemo(nextId)) preload(nextId); }, [nextId]);
 
   const changeLoad = async (to: number) => {
     const over = item.confirmedLoad === null || to > item.confirmedLoad;
@@ -110,15 +119,16 @@ function Lift({ state, item, date, rest, panel, setPanel }: { state: SessionStat
     await go({ type: 'set-load', load: to, confirmed: over });
   };
 
-  if (item.load === null) {
+  if (item.needsLoad && item.load === null) {
     const setup = (help: boolean) => router.push(`/machine?exerciseId=${ex.id}${machine ? `&id=${machine.id}` : ''}&session=1${help ? '&help=1' : ''}`);
     return (
-      <Body footer={<><Button big title={machine ? 'Add my weight' : 'Set up this machine'} onPress={() => setup(false)} /><Button kind="secondary" title="I need help establishing a starting weight" onPress={() => setup(true)} />
+      <Body footer={<><Button big title={machine ? 'Add my weight' : isFreeWeight(ex) ? 'Set my weight' : 'Set up this machine'} onPress={() => setup(false)} /><Button kind="secondary" title="I need help establishing a starting weight" onPress={() => setup(true)} />
         <View style={{ flexDirection: 'row', gap: space.s }}><Button kind="quiet" style={{ flex: 1 }} title="Change exercise" onPress={() => toggle('swap')} /><Button kind="quiet" style={{ flex: 1 }} title="Skip" onPress={() => go({ type: 'skip' })} /></View></>}>
         <Txt v="display" accessibilityRole="header">{ex.name}</Txt>
         {panel === 'swap' ? <Swap state={state} item={item} close={() => setPanel('none')} /> : <>
           <Txt>{settings?.needsHelp ? 'This one’s waiting on a starting weight from a trainer or clinician. Ask at the front desk, or skip it today.' : 'You haven’t confirmed a weight for this machine yet. FitBritt won’t guess one for you.'}</Txt>
           <Txt color="muted">{ex.machine}</Txt>
+          <Demo exercise={ex} compact />
           <View>{ex.setup.map((x, i) => <Row key={i} title={x} last={i === ex.setup.length - 1} />)}</View>
           <LinkText title="How to do it" onPress={() => router.push(`/exercise/${ex.id}`)} />
         </>}
@@ -126,8 +136,8 @@ function Lift({ state, item, date, rest, panel, setPanel }: { state: SessionStat
     );
   }
 
-  const up = settings ? nextLoad(settings, item.load, 1) : null;
-  const down = settings ? nextLoad(settings, item.load, -1) : null;
+  const up = settings && item.load !== null ? nextLoad(settings, item.load, 1) : null;
+  const down = settings && item.load !== null ? nextLoad(settings, item.load, -1) : null;
   return (
     <Body footer={<>
       {rest > 0 && (
@@ -155,10 +165,10 @@ function Lift({ state, item, date, rest, panel, setPanel }: { state: SessionStat
       {panel === 'swap' ? <Swap state={state} item={item} close={() => setPanel('none')} /> : panel === 'weight' ? (
         <Animated.View entering={FadeIn.duration(180)} style={{ gap: space.s }}>
           <Txt v="heading">Adjust weight</Txt>
-          {up !== null || down !== null
+          {!item.needsLoad ? null : up !== null || down !== null
             ? <Stepper big label="weight" value={`${item.load}`} onMinus={() => { if (down !== null) void changeLoad(down); }} onPlus={() => { if (up !== null) void changeLoad(up); }} />
             : <TypedLoad item={item} onUse={changeLoad} />}
-          <Stepper label="Reps" value={String(item.reps)} onMinus={() => go({ type: 'set-reps', reps: item.reps - 1 })} onPlus={() => go({ type: 'set-reps', reps: item.reps + 1 })} />
+          <Stepper label={item.measure === 'seconds' ? 'Seconds' : item.measure === 'minutes' ? 'Minutes' : 'Reps'} value={String(item.reps)} onMinus={() => go({ type: 'set-reps', reps: item.reps - 1 })} onPlus={() => go({ type: 'set-reps', reps: item.reps + 1 })} />
           <Button kind="secondary" title="Looks good" onPress={() => setPanel('none')} />
         </Animated.View>
       ) : panel === 'rest' ? (
@@ -167,10 +177,20 @@ function Lift({ state, item, date, rest, panel, setPanel }: { state: SessionStat
         </View><LinkText title="End rest now" onPress={() => { void go({ type: 'end-rest' }); setPanel('none'); }} /></View>
       ) : (
         <Animated.View key={item.done.length} entering={FadeInDown.duration(260)} style={{ gap: space.l }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.xl }} accessible accessibilityLabel={`${item.load} ${item.unit === 'lb' ? 'pounds' : 'kilograms'}, ${item.reps} reps`}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}><Txt v="giant">{item.load}</Txt><Txt v="title" color="muted">{item.unit}</Txt></View>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}><Txt v="hero">{item.reps}</Txt><Txt v="title" color="muted">reps</Txt></View>
+          <View style={{ gap: space.s }}>
+            <Press onPress={() => attempt(() => actions.updateNote(ex.id, { demo: showDemo ? 'closed' : 'open' }))} label={showDemo ? 'Hide the demonstration' : 'Show the demonstration'} selected={showDemo} feel="select"
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
+              <Txt v="small" color="muted">{showDemo ? 'Hide demonstration' : 'Show demonstration'}</Txt>
+              {showDemo ? <ChevronUp size={20} color={c.muted} /> : <ChevronDown size={20} color={c.muted} />}
+            </Press>
+            {showDemo && <Demo exercise={ex} compact />}
           </View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.xl }} accessible
+            accessibilityLabel={`${item.needsLoad ? `${item.count === 2 ? 'two at ' : ''}${item.load} ${item.unit === 'lb' ? 'pounds' : 'kilograms'}${item.count === 2 ? ' each' : ''}, ` : ''}${unitWord(item.reps)}`}>
+            {item.needsLoad && <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>{item.count === 2 && <Txt v="title" color="muted">2 ×</Txt>}<Txt v="giant">{item.load}</Txt><Txt v="title" color="muted">{item.unit}</Txt></View>}
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}><Txt v={item.needsLoad ? 'hero' : 'giant'}>{item.reps}</Txt><Txt v="title" color="muted">{unitWord(item.reps).split(' ')[1]}</Txt></View>
+          </View>
+          {item.count === 2 && <Txt v="small" color="muted">{loadText(item.load, item.unit, 2)}. Each weight is logged on its own.</Txt>}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xxl, rowGap: space.m }}>
             {!!settings?.seat && <View><Txt v="small" color="muted">Seat</Txt><Txt v="heading">{settings.seat}</Txt></View>}
             {!!settings?.pin && <View><Txt v="small" color="muted">Pin</Txt><Txt v="heading">{settings.pin}</Txt></View>}
@@ -186,10 +206,10 @@ function Lift({ state, item, date, rest, panel, setPanel }: { state: SessionStat
             </View>
           )}
           {item.done.length > 0 && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Txt color="muted" style={{ flex: 1 }}>Done: {item.done.map((d) => `${d.load} × ${d.reps}`).join(', ')}</Txt>
+            <Txt color="muted" style={{ flex: 1 }}>Done: {item.done.map((d) => (d.load === null ? unitWord(d.reps) : `${d.load} × ${d.reps}`)).join(', ')}</Txt>
             <IconButton icon={Undo2} label="Undo last set" onPress={() => go({ type: 'undo-set' })} />
           </View>}
-          {item.done.length === 0 && <Txt color="muted">{ex.cues[0]} {ex.breathing.split('. ')[0]}.</Txt>}
+          <View style={{ gap: 4 }}>{tipsOf(ex).slice(0, item.done.length === 0 ? 3 : 2).map((x, i) => <Txt key={i} v="small" color="muted">• {x}</Txt>)}</View>
         </Animated.View>
       )}
       <UpNext state={state} />
@@ -219,8 +239,9 @@ function UpNext({ state }: { state: SessionState }) {
 
 function Swap({ state, item, close }: { state: SessionState; item: SessionItem; close: () => void }) {
   const { s, actions, attempt } = useApp();
+  const router = useRouter();
   const ex = sel.exerciseById(s, item.exerciseId)!;
-  const options = substitutes(ex, sel.library(s), sel.health(s), sel.prefs(s).equipment, state.items.map((i) => i.exerciseId)).slice(0, 5);
+  const options = sel.swapsFor(s, ex, state.items.map((i) => i.exerciseId)).slice(0, 5);
   const sameType = s.machines.filter((m) => m.exerciseId === ex.id && m.id !== item.machineId && !m.archived);
   const left = Math.max(1, item.sets - item.done.length);
   return (
@@ -229,9 +250,10 @@ function Swap({ state, item, close }: { state: SessionState; item: SessionItem; 
       {sameType.map((m) => { const p = sel.loadPlanFor(s, m.id); return <Row key={m.id} title={m.name} detail={[m.gym, 'Same exercise, different machine'].filter(Boolean).join('. ')} value={p?.load ? `${p.load} ${p.unit}` : 'No weight yet'} onPress={() => attempt(async () => { await actions.dispatch({ type: 'use-machine', machineId: m.id, load: p?.load ?? null, unit: p?.unit ?? 'lb' }); close(); })} />; })}
       {options.map((o) => {
         const built = sel.sessionItem(s, { exerciseId: o.id, sets: left, reps: item.reps, restSec: item.restSec });
-        return <Row key={o.id} title={o.name} detail={`Works your ${o.primary.join(' and ')}`} value={built.load ? `${built.load} ${built.unit}` : 'No weight yet'} onPress={() => attempt(async () => { await actions.dispatch({ type: 'swap', item: { ...built, sets: left } }); close(); })} />;
+        return <Row key={o.id} title={o.name} detail={`Works your ${o.primary.join(' and ')}`} value={!built.needsLoad ? 'No weights' : built.load ? loadText(built.load, built.unit, built.count) : 'No weight yet'} onPress={() => attempt(async () => { await actions.dispatch({ type: 'swap', item: { ...built, sets: left } }); close(); })} />;
       })}
       {!options.length && !sameType.length && <Txt color="muted">No suitable swap right now. Skipping is completely fine.</Txt>}
+      <LinkText title="More ways to make this work" onPress={() => router.push(`/modify?id=${ex.id}`)} />
       <LinkText title="Never mind" onPress={close} />
     </Animated.View>
   );

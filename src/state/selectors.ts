@@ -10,8 +10,10 @@ import { milestoneTitle, nextWeightGoal } from '../domain/milestones';
 import { pickMachine, planLoad, type LoadPlan } from '../domain/progression';
 import { activeDates, buildReview } from '../domain/review';
 import { activeHold, checkExercise, exerciseGate, substitutes } from '../domain/safety';
+import { handsOf, measureOf, usesWeight } from '../domain/library';
+import { COLLECTIONS } from '../content/collections';
 import type { SessionItem, SessionState } from '../domain/session';
-import type { Exercise, GymMachine, MachineSettings, Meal, TemplateItem, WorkoutSession } from '../domain/types';
+import type { Exercise, ExerciseNote, GymMachine, MachineSettings, Meal, TemplateItem, WorkoutCollection, WorkoutSession } from '../domain/types';
 import { summarizeWeight } from '../domain/weight';
 import { isGymDay, nextTemplate, weekProgress } from '../domain/workoutSchedule';
 
@@ -51,8 +53,43 @@ export const taste = (s: Snapshot, today: DateKey): Taste => ({
 });
 
 // ── Workout ───────────────────────────────────────────────────────────────
-export const library = (s: Snapshot): Exercise[] => [...EXERCISES, ...s.exercises];
-export const exerciseById = (s: Snapshot, id: string) => library(s).find((e) => e.id === id);
+let libCache: { rows: Snapshot['exercises']; list: Exercise[]; map: Map<string, Exercise> } | null = null;
+function libIndex(s: Snapshot) {
+  if (libCache?.rows !== s.exercises) {
+    const list = [...EXERCISES, ...s.exercises];
+    libCache = { rows: s.exercises, list, map: new Map(list.map((e) => [e.id, e])) };
+  }
+  return libCache;
+}
+export const library = (s: Snapshot): Exercise[] => libIndex(s).list;
+export const exerciseById = (s: Snapshot, id: string) => libIndex(s).map.get(id);
+
+// ── Exercise notes, favorites and collections ────────────────────────────
+export const emptyNote = (exerciseId: string): ExerciseNote => ({
+  exerciseId, favorite: false, saved: false, status: null, notes: '', rangeNote: '', comfort: null, demo: null, updatedAt: '',
+});
+export const noteFor = (s: Snapshot, exerciseId: string): ExerciseNote => s.exerciseNotes.find((n) => n.exerciseId === exerciseId) ?? emptyNote(exerciseId);
+export const favoriteExercises = (s: Snapshot) => s.exerciseNotes.filter((n) => n.favorite).map((n) => n.exerciseId);
+export const approvedExercises = (s: Snapshot) => s.exerciseNotes.filter((n) => n.status === 'approved').map((n) => n.exerciseId);
+/** One place that knows everything that decides whether an exercise suits this person. */
+export const check = (s: Snapshot, ex: Exercise) => checkExercise(ex, health(s), prefs(s).equipment, approvedExercises(s));
+export const swapsFor = (s: Snapshot, ex: Exercise, exclude: string[] = []) => substitutes(ex, library(s), health(s), prefs(s).equipment, exclude, approvedExercises(s));
+
+/** Built-in collections, each replaced by the user's edited copy when there is one, then the user's own. */
+export function collections(s: Snapshot): WorkoutCollection[] {
+  const own = new Map(s.collections.map((c) => [c.id, c]));
+  return [...COLLECTIONS.map((c) => own.get(c.id) ?? c), ...s.collections.filter((c) => !COLLECTIONS.some((b) => b.id === c.id))];
+}
+export const collectionById = (s: Snapshot, id: string) => collections(s).find((c) => c.id === id);
+export const isEdited = (s: Snapshot, id: string) => COLLECTIONS.some((c) => c.id === id) && s.collections.some((c) => c.id === id);
+/** Whether a collection can be done with the kettlebells the user owns, and how many of its exercises their range sets aside. */
+export function collectionFit(s: Snapshot, col: WorkoutCollection) {
+  const bells = prefs(s).kettlebells.reduce((n, k) => n + k.count, 0);
+  const exs = col.items.map((i) => exerciseById(s, i.exerciseId)).filter((e): e is Exercise => !!e);
+  const needsTwo = exs.some((e) => e.equipment === 'Kettlebell' && handsOf(e) === 'two');
+  const outside = exs.filter((e) => check(s, e).level === 'blocked').length;
+  return { owned: bells > 0 && (!needsTwo || bells >= 2), needsTwo, outside };
+}
 export const gate = (s: Snapshot) => exerciseGate(health(s), activeHold([...s.holds]));
 export const gymDay = (s: Snapshot, date: DateKey) => isGymDay(date, prefs(s).workoutDays, [...s.moves]);
 export const template = (s: Snapshot) => nextTemplate([...s.templates], [...s.sessions]);
@@ -70,24 +107,24 @@ export const machineFor = (s: Snapshot, exerciseId: string): GymMachine | null =
 export function sessionItem(s: Snapshot, t: TemplateItem, machineId = machineFor(s, t.exerciseId)?.id ?? null): SessionItem {
   const plan = loadPlanFor(s, machineId);
   const settings = machineId ? settingsFor(s, machineId) : null;
+  const ex = exerciseById(s, t.exerciseId);
+  const weighted = !ex || usesWeight(ex);
   return {
-    exerciseId: t.exerciseId, machineId, needsLoad: true, sets: settings?.approvedSets ?? t.sets, reps: settings?.approvedReps ?? t.reps,
-    restSec: t.restSec, load: plan?.load ?? null, unit: plan?.unit ?? 'lb', confirmedLoad: plan?.load ?? null, done: [], status: 'pending', feel: null,
+    exerciseId: t.exerciseId, machineId: weighted ? machineId : null, needsLoad: weighted, sets: settings?.approvedSets ?? t.sets, reps: settings?.approvedReps ?? t.reps,
+    restSec: t.restSec, load: weighted ? plan?.load ?? null : null, unit: plan?.unit ?? (prefs(s).units === 'metric' ? 'kg' : 'lb'), confirmedLoad: weighted ? plan?.load ?? null : null,
+    done: [], status: 'pending', feel: null, count: settings?.count ?? null, measure: ex ? measureOf(ex) : 'reps',
   };
 }
 
 /** Template exercises, minus any that are ruled out, each replaced by a suitable swap when there is one. */
 export function suitableItems(s: Snapshot, items: TemplateItem[]): TemplateItem[] {
-  const h = health(s);
-  const { equipment } = prefs(s);
-  const lib = library(s);
   const out: TemplateItem[] = [];
   for (const item of items) {
-    const ex = lib.find((e) => e.id === item.exerciseId);
+    const ex = exerciseById(s, item.exerciseId);
     if (!ex) continue;
-    if (checkExercise(ex, h, equipment).level !== 'blocked') { out.push(item); continue; }
+    if (check(s, ex).level !== 'blocked') { out.push(item); continue; }
     const taken = [...out, ...items].map((x) => x.exerciseId);
-    const swap = substitutes(ex, lib, h, equipment, taken)[0];
+    const swap = swapsFor(s, ex, taken)[0];
     if (swap) out.push({ ...item, exerciseId: swap.id });
   }
   return out;

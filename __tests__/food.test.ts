@@ -26,7 +26,9 @@ describe('meal library', () => {
   });
   it('never uses shaming or medical language', () => {
     const text = JSON.stringify([MEALS, EXERCISES]).toLowerCase();
-    for (const word of ['cheat', 'guilt', 'burn off', 'earn', 'calorie', 'bad food', 'detox']) expect(text).not.toContain(word);
+    for (const word of ['cheat', 'guilt', 'burn off', 'calorie', 'bad food', 'detox']) expect(text).not.toContain(word);
+    // "Earn" as in earning food, without catching "learn".
+    expect(text).not.toMatch(/\bearn/);
   });
 });
 

@@ -7,6 +7,8 @@ const VERSION = '__VERSION__';
 const FILES = __FILES__;
 const CACHE = `fitbritt-app-${VERSION}`;
 const PREFIX = 'fitbritt-app-';
+/** Exercise clips, kept apart from the app so they survive updates. Their names change whenever a clip does. */
+const MEDIA = 'fitbritt-media';
 
 async function download() {
   const cache = await caches.open(CACHE);
@@ -43,6 +45,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/version.json' || url.pathname === '/sw.js') return;
+  if (url.pathname.startsWith('/media/exercises/')) { event.respondWith(media(request, url.pathname)); return; }
   if (request.mode === 'navigate') {
     // Every screen is the same page, always from the same version as the code it loads.
     event.respondWith((async () => (await (await caches.open(CACHE)).match('/')) || fetch(request))());
@@ -50,6 +53,32 @@ self.addEventListener('fetch', (event) => {
   }
   event.respondWith((async () => (await (await caches.open(CACHE)).match(url.pathname)) || (await caches.match(url.pathname)) || fetch(request))());
 });
+
+/**
+ * Clips are saved whole the first time they're shown, then served from here, offline too. Safari asks for video
+ * in pieces, so a request for part of a clip gets just that part of the saved copy.
+ */
+async function media(request, path) {
+  const cache = await caches.open(MEDIA);
+  let full = await cache.match(path);
+  if (!full) {
+    const r = await fetch(path).catch(() => null);
+    if (!r || r.status !== 200) return r || new Response('', { status: 504, statusText: 'Offline' });
+    await cache.put(path, r.clone()).catch(() => {});
+    full = r;
+  }
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
+  if (!range) return full;
+  const body = await full.arrayBuffer();
+  const size = body.byteLength;
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (start >= size || start > end) return new Response('', { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  return new Response(body.slice(start, end + 1), {
+    status: 206,
+    headers: { 'Content-Type': full.headers.get('content-type') || 'video/mp4', 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes' },
+  });
+}
 
 // ── Reminders ──────────────────────────────────────────────────────────────
 /** Looks up the words on this device. The server only sent a key. See src/services/notifications.web.ts. */

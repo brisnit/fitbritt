@@ -17,13 +17,13 @@ export const TABLES = {
     id: 'text', units: 'text', theme: 'text', hideWeight: 'bool', workoutDays: 'json', weeklyTarget: 'num', workoutTime: 'num',
     wakeTime: 'num', bedTime: 'num', breakfastTime: 'num', lunchTime: 'num', dinnerTime: 'num', sweetTime: 'num',
     afternoonTime: 'num', eveningTime: 'num', foodLikes: 'json', foodDislikes: 'json', equipment: 'json',
-    gymName: 'text', haptics: 'bool', warmupMinutes: 'num',
+    gymName: 'text', haptics: 'bool', warmupMinutes: 'num', kettlebells: 'json',
   }),
   health: def<Single<T.HealthRestrictions>>('health_restrictions', 'id', {
     id: 'text', heartCondition: 'bool', dizziness: 'bool', medicationLimits: 'bool', recentEvent: 'bool',
     joints: 'json', clearance: 'text', trackOnly: 'bool', blockedExercises: 'json', clinicianNotes: 'text',
     progressionApproved: 'bool', saunaCleared: 'bool', saunaMinutes: 'num', allergens: 'json',
-    customAllergies: 'json', dietNeeds: 'json',
+    customAllergies: 'json', dietNeeds: 'json', kneeRange: 'text', rangePrefs: 'json',
   }),
   notificationPrefs: def<Single<T.NotificationPreferences>>('notification_preferences', 'id', {
     id: 'text', enabled: 'bool', frequency: 'text', categories: 'json', quietStart: 'num', quietEnd: 'num',
@@ -45,7 +45,7 @@ export const TABLES = {
     id: 'text', sessionId: 'text', exerciseId: 'text', machineId: 'text', date: 'text', plannedSets: 'num',
     completedSets: 'num', load: 'num', unit: 'text', feel: 'text', skipped: 'bool',
   }),
-  exercises: def<T.Exercise>('exercises', 'id', {
+  exercises: def<T.StoredExercise>('exercises', 'id', {
     id: 'text', name: 'text', region: 'text', primary: 'json', secondary: 'json', equipment: 'text', seated: 'bool',
     joints: 'json', machine: 'text', setup: 'json', seat: 'text', cues: 'json', breathing: 'text', mistakes: 'json',
     alternatives: 'json', capacity: 'text', safety: 'json',
@@ -56,10 +56,16 @@ export const TABLES = {
   }),
   machineSettings: def<T.MachineSettings>('machine_settings', 'machineId', {
     machineId: 'text', seat: 'text', pin: 'text', unit: 'text', increment: 'num', availableLoads: 'json',
-    recommendedLoad: 'num', approvedSets: 'num', approvedReps: 'num', needsHelp: 'bool',
+    recommendedLoad: 'num', approvedSets: 'num', approvedReps: 'num', needsHelp: 'bool', count: 'num',
   }),
   workingWeights: def<T.WorkingWeight>('working_weight_history', 'id', {
     id: 'text', machineId: 'text', load: 'num', unit: 'text', source: 'text', confirmedAt: 'text',
+  }),
+  exerciseNotes: def<T.ExerciseNote>('exercise_notes', 'exerciseId', {
+    exerciseId: 'text', favorite: 'bool', saved: 'bool', status: 'text', notes: 'text', rangeNote: 'text', comfort: 'text', demo: 'text', updatedAt: 'text',
+  }),
+  collections: def<T.WorkoutCollection>('workout_collections', 'id', {
+    id: 'text', name: 'text', focus: 'text', group: 'text', minutes: 'num', items: 'json', createdAt: 'text',
   }),
   moves: def<T.WorkoutMove>('workout_moves', 'id', { id: 'text', fromDate: 'text', toDate: 'text' }),
   holds: def<T.SafetyHold>('safety_holds', 'id', { id: 'text', symptom: 'text', startedAt: 'text', clearedAt: 'text' }),

@@ -22,7 +22,7 @@ export async function seedDemo(store: Store, now: Date): Promise<void> {
   for (const [exerciseId, name, load, increment, seat] of machines) {
     ids.set(exerciseId, await actions.saveMachine({
       machine: { exerciseId, name, gym: 'Demo gym', manufacturer: '', identifier: '', notes: '', photo: null },
-      settings: { seat, pin: '', unit: 'lb', increment, availableLoads: [], recommendedLoad: null, approvedSets: null, approvedReps: null, needsHelp: false },
+      settings: { seat, pin: '', unit: 'lb', increment, availableLoads: [], recommendedLoad: null, approvedSets: null, approvedReps: null, needsHelp: false, count: null },
       workingLoad: load, source: 'professional',
     }));
   }

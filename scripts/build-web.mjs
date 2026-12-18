@@ -19,7 +19,8 @@ const strays = files.filter((f) => f.endsWith('.wasm') || f.endsWith('.map'));
 if (strays.length) throw new Error(`These shouldn't be in the web build: ${strays.join(', ')}`);
 
 // iPhones fetch launch pictures themselves when the app is installed, so they don't need a second copy.
-const keep = files.filter((f) => !/^\/(index\.html|sw\.js|version\.json|metadata\.json)$/.test(f) && !f.startsWith('/icons/startup-'));
+// Exercise clips are saved as they're shown, or downloaded for a workout, never all at once.
+const keep = files.filter((f) => !/^\/(index\.html|sw\.js|version\.json|metadata\.json)$/.test(f) && !f.startsWith('/icons/startup-') && !f.startsWith('/media/'));
 const hash = createHash('sha256');
 for (const f of files.filter((x) => !/^\/(sw\.js|version\.json)$/.test(x))) hash.update(f).update(readFileSync(join(dist, f)));
 const worker = readFileSync(join(root, 'web/sw.js'), 'utf8');

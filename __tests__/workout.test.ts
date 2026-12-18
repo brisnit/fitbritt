@@ -2,13 +2,14 @@ import { EXERCISES } from '../src/content/exercises';
 import { DEFAULT_HEALTH, DEFAULT_TEMPLATES } from '../src/data/defaults';
 import { nextLoad, pickMachine, planLoad, strengthByMachine } from '../src/domain/progression';
 import { checkExercise, exerciseGate, saunaAvailable, substitutes } from '../src/domain/safety';
+import { onGymList, trainingType } from '../src/domain/library';
 import { createSession, NeedsConfirmation, reduce, restRemaining, sessionOutcome, trimForShort, type SessionItem } from '../src/domain/session';
 import type { ExerciseResult, Feel, GymMachine, MachineSettings, WorkingWeight, WorkoutSession } from '../src/domain/types';
 import { isGymDay, moveOptions, nextTemplate, weekProgress } from '../src/domain/workoutSchedule';
 
 const settings = (p: Partial<MachineSettings> = {}): MachineSettings => ({
   machineId: 'm1', seat: '4', pin: '', unit: 'lb', increment: 10, availableLoads: [], recommendedLoad: null,
-  approvedSets: null, approvedReps: null, needsHelp: false, ...p,
+  approvedSets: null, approvedReps: null, count: null, needsHelp: false, ...p,
 });
 const ww = (load: number, at = '2026-01-01', machineId = 'm1'): WorkingWeight => ({ id: at, machineId, load, unit: 'lb', source: 'self', confirmedAt: at });
 const result = (date: string, feel: Feel, p: Partial<ExerciseResult> = {}): ExerciseResult => ({
@@ -151,7 +152,11 @@ describe('safety', () => {
     expect(substitutes(legExt, EXERCISES, knees)[0].id).toBe('hip-adduction');
     const blocked = { ...DEFAULT_HEALTH, blockedExercises: ['leg-press'] };
     expect(substitutes(legExt, EXERCISES, blocked).map((e) => e.id)).not.toContain('leg-press');
-    expect(substitutes(legExt, EXERCISES, DEFAULT_HEALTH, ['Hip adduction machine']).map((e) => e.id)).toEqual(['hip-adduction']);
+    // The gym list rules out other machines; free weights and bodyweight go by what you own, not the gym list.
+    const gym = substitutes(legExt, EXERCISES, DEFAULT_HEALTH, ['Hip adduction machine']);
+    expect(gym[0].id).toBe('hip-adduction');
+    expect(gym.filter(onGymList).map((e) => e.id)).toEqual(['hip-adduction']);
+    expect(gym.every((e) => trainingType(e) === 'strength')).toBe(true);
   });
   it('only links to exercises that exist', () => {
     const ids = new Set(EXERCISES.map((e) => e.id));

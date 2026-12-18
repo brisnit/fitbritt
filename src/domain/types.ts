@@ -38,7 +38,10 @@ export interface UserPreferences {
   gymName: string;
   haptics: boolean;
   warmupMinutes: number;
+  /** Kettlebells at home. Each entry is one size, with how many of that size you have. */
+  kettlebells: OwnedWeight[];
 }
+export interface OwnedWeight { load: number; unit: LoadUnit; count: number }
 
 export type Allergen =
   | 'dairy' | 'egg' | 'fish' | 'shellfish' | 'peanut' | 'tree nut' | 'soy' | 'wheat' | 'sesame';
@@ -66,7 +69,15 @@ export interface HealthRestrictions {
   allergens: Allergen[];
   customAllergies: string[];
   dietNeeds: DietNeed[];
+  /** Train within my range. Null means it hasn't been answered, so nothing extra is filtered. */
+  kneeRange: KneeRange | null;
+  rangePrefs: RangePref[];
 }
+
+export type KneeRange = 'very-limited' | 'limited' | 'moderate' | 'full' | 'unsure';
+export type RangePref =
+  | 'no-deep-knee' | 'no-kneeling' | 'no-jumping' | 'no-impact' | 'no-floor' | 'prefer-seated' | 'prefer-supported'
+  | 'no-balance' | 'no-loaded-squat' | 'no-ballistic' | 'clinician-only';
 
 // ── Body ─────────────────────────────────────────────────────────────────
 export interface WeightEntry { id: string; date: DateKey; loggedAt: string; kg: number; note: string }
@@ -76,7 +87,18 @@ export interface ProgressPhoto { id: string; date: DateKey; file: string; note: 
 // ── Workout ──────────────────────────────────────────────────────────────
 export type Muscle =
   | 'chest' | 'upper back' | 'lats' | 'shoulders' | 'biceps' | 'triceps' | 'core'
-  | 'glutes' | 'quads' | 'hamstrings' | 'outer hips' | 'inner thighs' | 'calves';
+  | 'glutes' | 'quads' | 'hamstrings' | 'outer hips' | 'inner thighs' | 'calves' | 'lower back' | 'forearms';
+
+/** The equipment family an exercise belongs to. "Supported" is a separate flag, since it cuts across these. */
+export type ExerciseKind = 'machine' | 'kettlebell' | 'dumbbell' | 'barbell' | 'cable' | 'bodyweight' | 'mobility' | 'cardio';
+export type Pattern = 'push' | 'pull' | 'hinge' | 'squat' | 'carry' | 'core' | 'single-joint' | 'full-body' | 'mobility' | 'cardio';
+export type Level = 'beginner' | 'intermediate' | 'advanced';
+/** 0 none, 1 low, 2 moderate, 3 high. For knees: 0 straight, 1 slight bend, 2 to about a right angle, 3 deeper. */
+export type Demand = 0 | 1 | 2 | 3;
+export interface Demands {
+  knee: Demand; hip: Demand; back: Demand; balance: Demand; cardio: Demand; technique: Demand;
+  floor: boolean; kneeling: boolean; jumping: boolean; impact: 'none' | 'low' | 'high'; ballistic: boolean; loadedSquat: boolean;
+}
 
 export interface Exercise {
   id: string;
@@ -97,7 +119,30 @@ export interface Exercise {
   alternatives: string[];
   capacity: string;
   safety: string[];
+  // Built-in exercises fill these in. Ones added by hand may not have them, so read them through domain/library.
+  kind?: ExerciseKind;
+  pattern?: Pattern;
+  level?: Level;
+  supported?: boolean;
+  demands?: Demands;
+  /** Reps, or a hold or walk measured in seconds, or minutes of cardio. */
+  measure?: 'reps' | 'seconds' | 'minutes';
+  perSide?: boolean;
+  /** Free weights held in one hand, two, or either. Two means each one is logged at its own weight. */
+  hands?: 'one' | 'two' | 'either';
+  why?: string;
+  tips?: string[];
+  grip?: string;
+  /** Where it sits among its neighbours, such as how one deadlift differs from another. */
+  differs?: string;
+  /** Height of the equipment or start position, when it matters for knees, hips or back. */
+  height?: string;
+  family?: 'hinge' | 'squat';
+  variants?: { supported?: string; seated?: string; reduced?: string; equipment?: string[] };
 }
+
+/** Exercises added by hand are stored with only the original fields. */
+export type StoredExercise = Omit<Exercise, 'kind' | 'pattern' | 'level' | 'supported' | 'demands' | 'measure' | 'perSide' | 'hands' | 'why' | 'tips' | 'grip' | 'differs' | 'height' | 'family' | 'variants'>;
 
 export interface TemplateItem { exerciseId: string; sets: number; reps: number; restSec: number }
 export interface WorkoutTemplate { id: string; name: string; focus: string; position: number; items: TemplateItem[] }
@@ -129,6 +174,8 @@ export interface MachineSettings {
   approvedReps: number | null;
   /** Waiting on a trainer or clinician before any load is planned. */
   needsHelp: boolean;
+  /** Free weights: how many you hold. The load is always the weight of one. Null for machines. */
+  count: number | null;
 }
 
 export type WeightSource = 'self' | 'professional' | 'increase' | 'decrease';
@@ -177,6 +224,24 @@ export interface ExerciseResult {
   unit: LoadUnit;
   feel: Feel | null;
   skipped: boolean;
+}
+
+/** Everything personal about one exercise that isn't a workout record. */
+export type ExerciseStatus = 'learning' | 'approved' | 'practicing' | 'paused' | 'not-now';
+export interface ExerciseNote {
+  exerciseId: string;
+  favorite: boolean;
+  saved: boolean;
+  status: ExerciseStatus | null;
+  notes: string;
+  rangeNote: string;
+  comfort: 'comfortable' | 'uncomfortable' | null;
+  /** Whether the demonstration starts open or folded away during a workout. */
+  demo: 'open' | 'closed' | null;
+  updatedAt: string;
+}
+export interface WorkoutCollection {
+  id: string; name: string; focus: string; group: 'kettlebell' | 'mine'; minutes: number | null; items: TemplateItem[]; createdAt: string;
 }
 
 export interface WorkoutMove { id: string; fromDate: DateKey; toDate: DateKey | null }

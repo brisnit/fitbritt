@@ -9,7 +9,7 @@ import { lbToKg } from '../src/domain/units';
 import * as sel from '../src/state/selectors';
 import { nodeDriver, setup } from './helpers/db';
 
-const settings = { seat: '4', pin: '', unit: 'lb' as const, increment: 10, availableLoads: [], recommendedLoad: null, approvedSets: null, approvedReps: null, needsHelp: false };
+const settings = { seat: '4', pin: '', unit: 'lb' as const, increment: 10, availableLoads: [], recommendedLoad: null, approvedSets: null, approvedReps: null, needsHelp: false, count: null };
 const press = (gym = '') => ({ exerciseId: 'chest-press', name: 'Chest press', gym, manufacturer: '', identifier: '', notes: '', photo: null });
 const item = (a: Awaited<ReturnType<typeof setup>>) => { const st = sel.sessionState(sel.activeSession(a.s))!; return { st, it: st.items[st.index] }; };
 const finishExercise = async (a: Awaited<ReturnType<typeof setup>>, feel: 'easy' | 'comfortable' | 'difficult' | 'painful') => {

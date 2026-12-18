@@ -1,3 +1,4 @@
+import { autoEligible, kindOf, onGymList, trainingType, outsideRange, preferenceScore } from './library';
 import type { Exercise, HealthRestrictions, SafetyHold } from './types';
 
 export type Gate =
@@ -30,27 +31,35 @@ export function exerciseGate(h: HealthRestrictions, hold: SafetyHold | null): Ga
   return { mode: 'open' };
 }
 
-export interface Suitability { level: 'ok' | 'caution' | 'blocked'; reasons: string[] }
+/** `range` marks a mismatch with Train within my range, so screens can explain it and offer to show it anyway. */
+export interface Suitability { level: 'ok' | 'caution' | 'blocked'; reasons: string[]; range?: boolean }
 
-export function checkExercise(ex: Exercise, h: HealthRestrictions, equipment: string[] = []): Suitability {
+export function checkExercise(ex: Exercise, h: HealthRestrictions, equipment: readonly string[] = [], approved: readonly string[] = []): Suitability {
   if (h.blockedExercises.includes(ex.id)) return { level: 'blocked', reasons: ['Your clinician has ruled this one out.'] };
-  if (equipment.length > 0 && !equipment.includes(ex.equipment)) {
+  // The equipment list is the machines at the user's gym, so it only ever rules out machines and cables.
+  if (equipment.length > 0 && onGymList(ex) && !equipment.includes(ex.equipment)) {
     return { level: 'blocked', reasons: [`${ex.equipment} isn’t in your equipment list.`] };
   }
+  const outside = outsideRange(ex, h, approved);
+  if (outside.length) return { level: 'blocked', reasons: outside, range: true };
   const reasons = ex.joints.filter((j) => h.joints.includes(j)).map((j) => `Works the ${j}. Use a pain-free range, or swap it.`);
   return { level: reasons.length ? 'caution' : 'ok', reasons };
 }
 
-/** Alternatives in order: listed swaps first, then anything that shares a target muscle. */
-export function substitutes(ex: Exercise, library: Exercise[], h: HealthRestrictions, equipment: string[] = [], exclude: string[] = []): Exercise[] {
+/**
+ * Alternatives in order: listed swaps first, then anything that shares a target muscle. Never advanced or
+ * ballistic movements, and never anything outside the user's range. Seated or supported first when preferred.
+ */
+export function substitutes(ex: Exercise, library: Exercise[], h: HealthRestrictions, equipment: readonly string[] = [], exclude: string[] = [], approved: readonly string[] = []): Exercise[] {
   const listed = ex.alternatives.map((id) => library.find((e) => e.id === id)).filter((e): e is Exercise => !!e);
-  const similar = library.filter((e) => !ex.alternatives.includes(e.id) && e.primary.some((m) => ex.primary.includes(m)));
+  // Like for like: strength for strength, mobility for mobility, cardio for cardio.
+  const similar = library.filter((e) => !ex.alternatives.includes(e.id) && trainingType(e) === trainingType(ex) && e.primary.some((m) => ex.primary.includes(m)));
   const rank = { ok: 0, caution: 1, blocked: 2 };
   return [...listed, ...similar]
-    .filter((e) => e.id !== ex.id && !exclude.includes(e.id))
-    .map((e, i) => ({ e, i, level: checkExercise(e, h, equipment).level }))
+    .filter((e) => e.id !== ex.id && !exclude.includes(e.id) && autoEligible(e))
+    .map((e, i) => ({ e, i, level: checkExercise(e, h, equipment, approved).level, pref: preferenceScore(e, h.rangePrefs ?? []), same: kindOf(e) === kindOf(ex) ? 1 : 0 }))
     .filter((x) => x.level !== 'blocked')
-    .sort((a, b) => rank[a.level] - rank[b.level] || a.i - b.i)
+    .sort((a, b) => rank[a.level] - rank[b.level] || b.pref - a.pref || b.same - a.same || a.i - b.i)
     .map((x) => x.e);
 }
 

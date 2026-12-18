@@ -1,9 +1,11 @@
 import type { Exercise } from '../domain/types';
+import { FREE_WEIGHTS } from './freeWeights';
+import { BODYWEIGHT } from './bodyweight';
+import { onGymList } from '../domain/library';
+import { BREATHE, D } from './shared';
 
 const STACK = 'Check the weight rating on the machine’s label or ask staff, especially for the seat and frame. Ratings differ by manufacturer, and a different machine is always a fine choice.';
-const BREATHE = 'Breathe out as you push or pull, in as you return. Never hold your breath.';
-
-export const EXERCISES: Exercise[] = [
+const MACHINES: Exercise[] = [
   {
     id: 'chest-press', name: 'Seated chest press', region: 'upper', primary: ['chest'], secondary: ['triceps', 'shoulders'],
     equipment: 'Chest press machine', seated: true, joints: ['shoulder', 'elbow', 'wrist'],
@@ -203,7 +205,40 @@ export const EXERCISES: Exercise[] = [
   },
 ];
 
-export const EQUIPMENT = [...new Set(EXERCISES.map((e) => e.equipment))].sort();
+/** What each machine adds to the original entries: why it's worth doing, quick tips, and what it asks of the body. */
+type Meta = Pick<Exercise, 'pattern' | 'why' | 'tips' | 'demands'> & Partial<Exercise>;
+const SEATED_UPPER = D(0, 0, 0, 0, 1, 0);
+const META: Record<string, Meta> = {
+  'chest-press': { pattern: 'push', why: 'Builds pushing strength in the chest, shoulders and arms, with the seat taking care of balance.', tips: ['Shoulders down against the pad.', 'Press until your arms are almost straight.', 'Return slowly.', 'Breathe out as you press.'], demands: SEATED_UPPER, variants: { equipment: ['db-floor-press', 'kb-floor-press'] } },
+  'incline-press': { pattern: 'push', why: 'Works the upper chest and the front of the shoulders, a step between chest and shoulder pressing.', tips: ['Lower back stays on the pad.', 'Press up and forward in one line.', 'Lower for a count of three.'], demands: SEATED_UPPER },
+  'pec-deck': { pattern: 'single-joint', why: 'Works the chest on its own, with no pressing through the elbows or wrists.', tips: ['Soft bend in the elbows.', 'Bring your hands together like a wide hug.', 'Open only as far as feels easy.'], demands: SEATED_UPPER },
+  'seated-row': { pattern: 'pull', why: 'Strengthens the upper back for better posture, and balances out all the pressing.', tips: ['Sit tall.', 'Draw your shoulder blades together first.', 'Elbows back past your sides.', 'Reach forward slowly.'], demands: D(0, 1, 1, 0, 1, 1), variants: { supported: 'supported-row', equipment: ['kb-supported-row', 'db-supported-row'] } },
+  'supported-row': { pattern: 'pull', supported: true, why: 'The same upper-back work as a seated row, with your chest supported so your lower back can rest.', tips: ['Chest stays on the pad.', 'Pull with your elbows.', 'Squeeze your shoulder blades.'], demands: SEATED_UPPER, variants: { equipment: ['kb-supported-row', 'db-supported-row'] } },
+  'lat-pulldown': { pattern: 'pull', why: 'Strengthens the broad muscles of the back that pull your arms down, a foundation for everyday lifting and reaching.', tips: ['Thighs snug under the pad.', 'Pull to your upper chest.', 'Elbows toward your pockets.', 'Let it rise slowly.'], demands: SEATED_UPPER, variants: { seated: 'seated-row' } },
+  'shoulder-press': { pattern: 'push', why: 'Builds overhead pushing strength in the shoulders and arms, with the seat supporting your back.', tips: ['Sit back fully against the pad.', 'Press up without arching.', 'Stop just before your elbows lock.'], demands: D(0, 0, 1, 0, 1, 1), variants: { equipment: ['kb-seated-press', 'db-seated-press'] } },
+  'lateral-raise': { pattern: 'single-joint', why: 'Works the sides of the shoulders, which help with lifting your arms out to the side.', tips: ['Lead with your elbows.', 'Lift only to shoulder height.', 'Lower slowly.'], demands: SEATED_UPPER },
+  'bicep-curl': { pattern: 'single-joint', why: 'Strengthens the front of the upper arm for carrying and lifting.', tips: ['Upper arms stay on the pad.', 'Curl smoothly.', 'Lower all the way, slowly.'], demands: SEATED_UPPER },
+  'cable-curl': { pattern: 'single-joint', kind: 'cable', why: 'Works the biceps with steady tension from the cable, standing tall.', tips: ['Elbows by your sides.', 'Curl without leaning back.', 'Lower slowly.'], demands: D(0, 0, 1, 1, 1, 1), variants: { seated: 'bicep-curl' } },
+  'tricep-extension': { pattern: 'single-joint', why: 'Strengthens the back of the upper arm, which straightens your elbow when you push.', tips: ['Elbows stay in place.', 'Straighten without snapping.', 'Return slowly.'], demands: SEATED_UPPER },
+  'cable-pressdown': { pattern: 'single-joint', kind: 'cable', why: 'Works the triceps with steady cable tension, standing tall.', tips: ['Elbows pinned to your sides.', 'Press down until your arms are straight.', 'Let it rise slowly.'], demands: D(0, 0, 1, 1, 1, 1), variants: { seated: 'tricep-extension' } },
+  'leg-curl': { pattern: 'single-joint', why: 'Strengthens the hamstrings at the back of the thigh, which support the knee.', tips: ['Knees line up with the pivot.', 'Curl smoothly.', 'Let your legs straighten slowly.'], demands: D(2, 0, 0, 0, 1, 0) },
+  'leg-extension': { pattern: 'single-joint', why: 'Strengthens the quads at the front of the thigh, which straighten the knee for standing and stairs.', tips: ['Knees line up with the pivot.', 'Straighten without locking hard.', 'Lower slowly.', 'Use only a range that feels easy.'], demands: D(2, 0, 0, 0, 1, 0) },
+  'leg-press': { pattern: 'squat', why: 'Builds leg strength for standing up and climbing stairs, with your back supported and no balance needed.', tips: ['Feet flat, hip-width.', 'Press through your whole foot.', 'Don’t lock your knees.', 'Bend only as far as feels easy.'], demands: D(2, 1, 1, 0, 2, 1), height: 'Set the seat so your knees start bent only as far as is comfortable.' },
+  'hip-abduction': { pattern: 'single-joint', why: 'Strengthens the outer hips, which steady you when you walk and stand on one leg.', tips: ['Press out slowly.', 'Pause at your widest comfortable point.', 'Return under control.'], demands: SEATED_UPPER },
+  'hip-adduction': { pattern: 'single-joint', why: 'Strengthens the inner thighs, which help steady the hips and knees.', tips: ['Start with a narrow opening.', 'Squeeze together smoothly.', 'Open slowly.'], demands: SEATED_UPPER },
+  'hip-extension': { pattern: 'hinge', why: 'Works the glutes and hamstrings, the muscles that drive you up from a chair or up a step.', tips: ['Hold both handles.', 'Press back from the hip.', 'Stay tall.'], demands: D(0, 1, 1, 2, 1, 1), perSide: true },
+  'calf-press': { pattern: 'single-joint', why: 'Strengthens the calves for walking, stairs and ankle stability.', tips: ['Balls of your feet on the plate.', 'Press up, pause, lower slowly.', 'Keep the safety stop on.'], demands: D(0, 0, 0, 0, 1, 1) },
+  'ab-crunch': { pattern: 'core', why: 'Strengthens the abdominal muscles that curl your trunk forward.', tips: ['Curl your ribs toward your hips.', 'Keep it small.', 'Breathe out fully as you curl.'], demands: D(0, 1, 1, 0, 1, 0) },
+};
+
+export const EXERCISES: Exercise[] = [
+  ...MACHINES.map((e) => ({ kind: 'machine' as const, level: 'beginner' as const, supported: e.seated, measure: 'reps' as const, ...META[e.id], ...e })),
+  ...FREE_WEIGHTS,
+  ...BODYWEIGHT,
+];
+
+/** Gym machines and cable stations, the only equipment the gym list filters. Free weights go by what you own. */
+export const EQUIPMENT = [...new Set(EXERCISES.filter(onGymList).map((e) => e.equipment))].sort();
 
 export const WARMUPS = [
   { id: 'recumbent', name: 'Recumbent bike', note: 'A wide, supported seat that’s easy on the joints.' },

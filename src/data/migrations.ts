@@ -126,6 +126,21 @@ export const MIGRATIONS: string[] = [
   UPDATE user_preferences SET weekly_target =
     CASE WHEN workout_days = '[]' THEN 0 ELSE length(workout_days) - length(replace(workout_days, ',', '')) + 1 END;
   `,
+  // Exercise experience 2.0: kettlebells at home, Train within my range, notes on each exercise, and collections.
+  `
+  ALTER TABLE user_preferences ADD COLUMN kettlebells TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE health_restrictions ADD COLUMN knee_range TEXT;
+  ALTER TABLE health_restrictions ADD COLUMN range_prefs TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE machine_settings ADD COLUMN count INTEGER CHECK (count IS NULL OR count BETWEEN 1 AND 2);
+  CREATE TABLE exercise_notes (
+    exercise_id TEXT PRIMARY KEY, favorite INTEGER NOT NULL, saved INTEGER NOT NULL, status TEXT, notes TEXT NOT NULL,
+    range_note TEXT NOT NULL, comfort TEXT, demo TEXT, updated_at TEXT NOT NULL
+  );
+  CREATE TABLE workout_collections (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, focus TEXT NOT NULL, "group" TEXT NOT NULL, minutes INTEGER, items TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export async function migrate(driver: Driver): Promise<void> {

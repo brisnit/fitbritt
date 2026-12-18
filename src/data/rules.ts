@@ -13,7 +13,10 @@ export const NULLABLE: Partial<Record<Name, string[]>> = {
   sets: ['machineId', 'load'],
   results: ['machineId', 'load', 'feel'],
   machines: ['photo'],
-  machineSettings: ['increment', 'recommendedLoad', 'approvedSets', 'approvedReps'],
+  machineSettings: ['increment', 'recommendedLoad', 'approvedSets', 'approvedReps', 'count'],
+  health: ['kneeRange'],
+  exerciseNotes: ['status', 'comfort', 'demo'],
+  collections: ['minutes'],
   moves: ['toDate'],
   holds: ['clearedAt'],
   mealLogs: ['mealId', 'fullness'],
@@ -42,4 +45,5 @@ export const CHECKS: Partial<Record<Name, (row: Row) => boolean>> = {
   measurements: (r) => (r.cm as number) > 0,
   sessions: (r) => ['active', 'completed', 'partial', 'stopped'].includes(r.status as string),
   workingWeights: (r) => (r.load as number) >= 0,
+  machineSettings: (r) => r.count === null || r.count === 1 || r.count === 2,
 };
