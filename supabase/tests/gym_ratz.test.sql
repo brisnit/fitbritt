@@ -53,7 +53,7 @@ select is((select count(*) from public.invitations), 1::bigint, 'Ava sees her pe
 select is((select status from public.invitations), 'pending', 'It starts pending');
 select throws_like($$select public.accept_invitation((select value from kept where name = 'first'))$$, '%own invitation%', 'Cannot accept your own invitation');
 reset role;
-select isnt((select token_hash from public.invitations limit 1), (select value from kept where name = 'first'), 'Only a hash of the token is stored');
+select isnt((select token_hash from public.invitations where inviter_id = '00000000-0000-4000-a000-00000000000a' limit 1), (select value from kept where name = 'first'), 'Only a hash of the token is stored');
 
 select pg_temp.act('cal');
 select is((select count(*) from public.invitations), 0::bigint, 'Cal cannot see invitations');
@@ -67,7 +67,7 @@ select is((select display_name from public.profiles where id = '00000000-0000-40
 select is((select count(*) from public.private_backups), 0::bigint, 'Ben cannot see Ava''s private backup');
 update public.private_backups set ciphertext = 'b3ZlcndyaXR0ZW4' where user_id = '00000000-0000-4000-a000-00000000000a';
 reset role;
-select is((select ciphertext from public.private_backups), 'Y2lwaGVydGV4dA', 'Ben cannot overwrite Ava''s backup');
+select is((select ciphertext from public.private_backups where user_id = '00000000-0000-4000-a000-00000000000a'), 'Y2lwaGVydGV4dA', 'Ben cannot overwrite Ava''s backup');
 
 select pg_temp.act('cal');
 select throws_like($$select public.accept_invitation((select value from kept where name = 'first'))$$, '%isn''t valid%', 'An invitation works only once');
@@ -81,7 +81,7 @@ select throws_like($$insert into public.live_sessions (partnership_id, started_b
 reset role;
 
 -- ── Sharing consent ──
-select is((select bool_or(share_weights or share_reps) from public.sharing), false, 'Weights and reps start private for both');
+select is((select bool_or(share_weights or share_reps) from public.sharing where partnership_id = (select value::uuid from kept where name = 'pid')), false, 'Weights and reps start private for both');
 select pg_temp.act('ava');
 update public.sharing set share_weights = true where user_id = '00000000-0000-4000-a000-00000000000b';
 reset role;
