@@ -13,10 +13,12 @@ import { activeHold, checkExercise, exerciseGate, substitutes } from '../domain/
 import { autoEligible, handsOf, measureOf, usesWeight } from '../domain/library';
 import { COLLECTIONS } from '../content/collections';
 import type { SessionItem, SessionState } from '../domain/session';
-import type { Exercise, ExerciseNote, GymMachine, MachineSettings, Meal, Movement, TemplateItem, WorkoutCollection, WorkoutSession } from '../domain/types';
+import type { Exercise, ExerciseNote, GymMachine, MachineSettings, Meal, Movement, TemplateItem, WeeklyRhythm, WorkoutCollection, WorkoutSession } from '../domain/types';
 import { buildStrengthForLife, countsToward, EMPTY_PLAN, isDeferred, learningExercises, MOVEMENTS, movementStatus, periodStart, practised, type MovementStatus, type Period, type Practice } from '../domain/movement';
 import { summarizeWeight } from '../domain/weight';
-import { isGymDay, nextTemplate, weekProgress } from '../domain/workoutSchedule';
+import { isGymDay, moveOptions, nextTemplate, weekProgress } from '../domain/workoutSchedule';
+import { dayCard, nextStrength, rhythmFromSchedule, rhythmWeek, type DayCard, type RhythmWeek, type WeekInput } from '../domain/rhythm';
+import { during, restPeriods, restWords, wholeRestDates } from '../domain/rest';
 
 /** Pure reads over the snapshot. Screens, notifications, coach and tests all share these. */
 export const profile = (s: Snapshot) => s.profile[0] ?? { ...DEFAULT_PROFILE, id: 'me' as const };
@@ -111,8 +113,21 @@ export function collectionFit(s: Snapshot, col: WorkoutCollection) {
   return { owned: bells > 0 && (!needsTwo || bells >= 2), needsTwo, outside };
 }
 export const gate = (s: Snapshot) => exerciseGate(health(s), activeHold([...s.holds]));
-export const gymDay = (s: Snapshot, date: DateKey) => isGymDay(date, prefs(s).workoutDays, [...s.moves]);
-export const template = (s: Snapshot) => nextTemplate([...s.templates], [...s.sessions]);
+export function gymDay(s: Snapshot, date: DateKey): boolean {
+  if (wholeRestDates(restPeriodsFor(s, addDays(date, -7), addDays(date, 7))).has(date)) return false;
+  const r = rhythm(s);
+  if (!r.enabled) return isGymDay(date, prefs(s).workoutDays, [...s.moves]);
+  if (s.moves.some((m) => m.toDate === date)) return true;
+  if (s.moves.some((m) => m.fromDate === date)) return false;
+  const c = rhythmDay(s, date);
+  return c.day.kind === 'strength' && c.status !== 'rest' && c.status !== 'deferred';
+}
+export const template = (s: Snapshot, date?: DateKey) => {
+  // A rhythm day can name its workout. Otherwise the rotation carries on, so a moved day never skips one.
+  const named = date && rhythm(s).enabled ? rhythmDay(s, date).day.activities.find((a) => a.type === 'strength' && a.templateId)?.templateId : null;
+  const done = named && s.sessions.some((x) => x.date === date && x.templateId === named && x.status !== 'active');
+  return (!done && s.templates.find((t) => t.id === named)) || nextTemplate([...s.templates], [...s.sessions]);
+};
 export const activeSession = (s: Snapshot): WorkoutSession | null => s.sessions.find((x) => x.status === 'active') ?? null;
 export const sessionState = (session: WorkoutSession | null): SessionState | null => (session?.state ? JSON.parse(session.state) as SessionState : null);
 export const settingsFor = (s: Snapshot, machineId: string): MachineSettings | null => s.machineSettings.find((m) => m.machineId === machineId) ?? null;
@@ -156,8 +171,8 @@ export const dayState = (s: Snapshot, date: DateKey) => s.days.find((d) => d.dat
 export function dayItems(s: Snapshot, date: DateKey, now: Date): DayItem[] {
   const today = toKey(now);
   return buildDay({
-    date, now: date === today ? minutesOfDay(now) : null, prefs: prefs(s), gymDay: gymDay(s, date) && gate(s).mode !== 'hold',
-    workoutName: gate(s).mode === 'open' ? template(s)?.focus ?? null : 'Log your visit',
+    date, now: date === today ? minutesOfDay(now) : null, prefs: { ...prefs(s), workoutTime: gymTime(s, date) }, gymDay: gymDay(s, date) && gate(s).mode !== 'hold',
+    workoutName: gate(s).mode === 'open' ? template(s, date)?.focus ?? null : 'Log your visit',
     plans: s.plans, logs: s.mealLogs, checkIns: s.checkIns, sessions: s.sessions, day: dayState(s, date), mealById: mealById(s),
   });
 }
@@ -201,3 +216,36 @@ export function coachFacts(s: Snapshot, now: Date): CoachFacts {
   };
 }
 export const topInsight = (s: Snapshot, now: Date) => insights(coachFacts(s, now))[0];
+
+// ── My Weekly Rhythm and weekly rest ─────────────────────────────────────
+/** The rhythm in use. Until it's switched on it mirrors the gym days, so everything reads the same either way. */
+export function rhythm(s: Snapshot): WeeklyRhythm {
+  const p = prefs(s);
+  return p.rhythm.enabled && p.rhythm.days.length === 7 ? p.rhythm : { ...rhythmFromSchedule(p), activeTarget: p.rhythm.activeTarget };
+}
+export const restSettings = (s: Snapshot) => prefs(s).rest;
+export const restPeriodsFor = (s: Snapshot, from: DateKey, to: DateKey) => restPeriods(prefs(s).rest, from, to);
+export const restNow = (s: Snapshot, now: Date) => during(restPeriodsFor(s, toKey(now), toKey(now)), now);
+export function weekInput(s: Snapshot, around: DateKey): WeekInput {
+  return {
+    rhythm: rhythm(s), overrides: s.rhythmOverrides, sessions: s.sessions, activities: s.activities,
+    periods: restPeriodsFor(s, addDays(weekStart(around), -7), addDays(weekStart(around), 21)), restWord: restWords(prefs(s).rest).short,
+  };
+}
+export const rhythmDay = (s: Snapshot, date: DateKey): DayCard => dayCard(date, weekInput(s, date));
+export const thisWeek = (s: Snapshot, today: DateKey): RhythmWeek => rhythmWeek(today, prefs(s).weeklyTarget, weekInput(s, today));
+export const nextStrengthDay = (s: Snapshot, today: DateKey, includeToday = false) => nextStrength(today, weekInput(s, today), includeToday);
+/** The time a gym day starts: its own time when the rhythm sets one, or the usual gym time. */
+export function gymTime(s: Snapshot, date: DateKey): number {
+  const a = rhythm(s).enabled ? rhythmDay(s, date).day.activities.find((x) => x.type === 'strength' && x.time === 'specific' && x.start !== null) : null;
+  return a?.start ?? prefs(s).workoutTime;
+}
+export const activitiesOn = (s: Snapshot, date: DateKey) => s.activities.filter((a) => a.date === date);
+/** Anything logged on a date: a workout, a visit or an activity. */
+export const movedOn = (s: Snapshot, date: DateKey) => s.sessions.some((x) => x.date === date && x.status !== 'active') || s.activities.some((a) => a.date === date);
+/** Days a workout could move to: free of other workouts, and never inside a weekly rest or a rest day. */
+export function moveTargets(s: Snapshot, from: DateKey): DateKey[] {
+  const whole = wholeRestDates(restPeriodsFor(s, from, addDays(from, 14)));
+  return moveOptions(from, prefs(s).workoutDays, [...s.moves], 7)
+    .filter((d) => !whole.has(d) && !(rhythm(s).enabled && rhythmDay(s, d).day.kind === 'rest')).slice(0, 3);
+}

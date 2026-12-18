@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ClipboardList, Download, Dumbbell, HeartPulse, Map as MapIcon, Ruler, SlidersHorizontal, Sparkles, TrendingUp } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, Download, Plus, Dumbbell, HeartPulse, Map as MapIcon, Ruler, SlidersHorizontal, Sparkles, TrendingUp } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { TabScreen } from '../../components/tabScreen';
 import { Button, Empty, LinkText, Panel, Press, Row, Section, Segments, Txt } from '../../components/ui';
 import { WeekBar } from '../../components/weekBar';
+import { WeekSummary } from '../../components/weekSummary';
 import { MovementBalance } from '../../components/movementBalance';
 import { MovementIcon } from '../../components/movementIcon';
 import { countsToward } from '../../domain/movement';
@@ -27,7 +28,8 @@ export default function Workout() {
   const t = sel.today(s, now);
   const week = t.week.target > 0 ? `${t.week.visits} of ${t.week.target}` : `${t.week.visits} ${t.week.visits === 1 ? 'workout' : 'workouts'}`;
   const gate = sel.gate(s);
-  const suggested = sel.template(s);
+  const suggested = sel.template(s, t.date);
+  const rhythmOn = sel.rhythm(s).enabled;
   const [picked, setPicked] = useState<string | null>(null);
   const [modeChoice, setMode] = useState<'full' | 'short' | null>(null);
   const mode = modeChoice ?? (params.mode === 'short' || t.state.simplified || sel.simplerWeek(s, t.date) ? 'short' : 'full');
@@ -40,12 +42,14 @@ export default function Workout() {
 
   return (
     <TabScreen title="Workout">
-      <View style={{ marginTop: space.s }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m }}>
-          <Txt v="small" color="muted" style={{ flexShrink: 1 }}>{week} this week</Txt><LinkText title="Change goal" onPress={() => router.push('/schedule')} />
+      {rhythmOn ? <View style={{ marginTop: space.s }}><WeekSummary /></View> : (
+        <View style={{ marginTop: space.s }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m }}>
+            <Txt v="small" color="muted" style={{ flexShrink: 1 }}>{week} this week</Txt><LinkText title="Change goal" onPress={() => router.push('/schedule')} />
+          </View>
+          <WeekBar done={t.week.visits} total={t.week.target} label={`${week} this week`} />
         </View>
-        <WeekBar done={t.week.visits} total={t.week.target} label={`${week} this week`} />
-      </View>
+      )}
       {sel.prefs(s).approach === 'strength-for-life'
         ? <Txt v="small" color="accentText" style={{ marginTop: space.m }}>Strength for Life. Train for the life you want to live.</Txt>
         : !active && <Press onPress={() => router.push('/strength-for-life')} label="Strength for Life: three full-body workouts around seven everyday movements. See how it would look for you." style={{ marginTop: space.l, borderRadius: radius.l, backgroundColor: c.surface, borderWidth: 1, borderColor: c.accentText, padding: space.l, gap: space.xs }}>
@@ -68,7 +72,7 @@ export default function Workout() {
       ) : template ? (
         <View style={{ marginTop: space.l, gap: space.l }}>
           <View>
-            <Txt color="muted">{sel.gymDay(s, t.date) ? 'Today' : 'Rest day. This is up next when you’re ready.'}</Txt>
+            <Txt color="muted">{sel.gymDay(s, t.date) ? 'Today' : 'Up next, whenever you’re ready.'}</Txt>
             <Txt v="hero">{template.focus}</Txt>
           </View>
           <Segments options={[{ id: 'full', label: 'Full, about 60 min' }, { id: 'short', label: 'Short, about 25 min' }]} value={mode} onChange={setMode} />
@@ -115,6 +119,8 @@ export default function Workout() {
 
       <Section title="Set up" gap={0}>
         <Row icon={SlidersHorizontal} title="My machines and weights" detail="Seats, weights and notes" value={String(s.machines.filter((m) => !m.archived).length)} onPress={() => router.push('/machines')} />
+        <Row icon={CalendarDays} title="My Weekly Rhythm" detail={rhythmOn ? 'Your week, day by day' : 'Six days of movement. One intentional day of rest.'} onPress={() => router.push('/rhythm')} />
+        <Row icon={Plus} title="Log an activity" detail="A walk, a ride, a swim or anything else" onPress={() => router.push('/log-activity')} />
         <Row icon={Sparkles} title="Strength for Life" detail={sel.prefs(s).approach === 'strength-for-life' ? 'Your approach. Rebuild or change it' : 'See three full-body workouts built for you'} onPress={() => router.push('/strength-for-life')} />
         <Row icon={Ruler} title="Train within my range" detail="What suits your knees, balance and body" onPress={() => router.push('/range')} />
         <Row icon={Download} title="Downloaded exercises" detail="Demonstrations for when you’re offline" onPress={() => router.push('/downloads')} last />

@@ -28,7 +28,7 @@ function Card({ stacked, title, label, onPress, action, onAction, children }: { 
 }
 
 /** Weight and gym, side by side. They stack when the screen is narrow or the text is large. */
-export function TodayCards({ week, date }: { week: WeekProgress; date: DateKey }) {
+export function TodayCards({ week, date, weightOnly }: { week: WeekProgress; date: DateKey; weightOnly?: boolean }) {
   const { s } = useApp();
   const router = useRouter();
   const { width, fontScale } = useWindowDimensions();
@@ -47,11 +47,11 @@ export function TodayCards({ week, date }: { week: WeekProgress; date: DateKey }
           <Txt v="caption" color="muted">{current ? relativeDay(current.date, date) : 'Takes a few seconds'}</Txt>
         </Card>
       )}
-      <Card stacked={stacked} title="THIS WEEK" action="Log workout" onAction={() => router.push('/log-visit')} onPress={() => router.push('/calendar')} label={`This week, ${count} workouts completed. Open calendar`}>
+      {!weightOnly && <Card stacked={stacked} title="THIS WEEK" action="Log workout" onAction={() => router.push('/log-visit')} onPress={() => router.push('/calendar')} label={`This week, ${count} workouts completed. Open calendar`}>
         <Txt v="display">{count}</Txt>
         <Txt v="caption" color="muted">Workouts completed</Txt>
         <View style={{ marginTop: space.s }}><WeekBar done={week.visits} total={week.target} label={`${count} workouts`} /></View>
-      </Card>
+      </Card>}
     </View>
   );
 }

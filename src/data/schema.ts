@@ -17,7 +17,7 @@ export const TABLES = {
     id: 'text', units: 'text', theme: 'text', hideWeight: 'bool', workoutDays: 'json', weeklyTarget: 'num', workoutTime: 'num',
     wakeTime: 'num', bedTime: 'num', breakfastTime: 'num', lunchTime: 'num', dinnerTime: 'num', sweetTime: 'num',
     afternoonTime: 'num', eveningTime: 'num', foodLikes: 'json', foodDislikes: 'json', equipment: 'json',
-    gymName: 'text', haptics: 'bool', warmupMinutes: 'num', kettlebells: 'json', approach: 'text', movementPlan: 'json',
+    gymName: 'text', haptics: 'bool', warmupMinutes: 'num', kettlebells: 'json', approach: 'text', movementPlan: 'json', rhythm: 'json', rest: 'json',
   }),
   health: def<Single<T.HealthRestrictions>>('health_restrictions', 'id', {
     id: 'text', heartCondition: 'bool', dizziness: 'bool', medicationLimits: 'bool', recentEvent: 'bool',
@@ -94,6 +94,12 @@ export const TABLES = {
   movementChecks: def<T.MovementCheck>('movement_checks', 'id', {
     id: 'text', date: 'text', movement: 'text', ease: 'text', confidence: 'text', comfort: 'text', note: 'text', createdAt: 'text',
   }),
+  activities: def<T.ActivityLog>('activities', 'id', {
+    id: 'text', date: 'text', type: 'text', title: 'text', minutes: 'num', distanceKm: 'num', effort: 'text', comfort: 'text', place: 'text',
+    note: 'text', source: 'text', externalId: 'text', startedAt: 'text', createdAt: 'text',
+  }),
+  rhythmOverrides: def<T.RhythmOverride>('rhythm_overrides', 'date', { date: 'text', day: 'json', status: 'text', createdAt: 'text' }),
+  restNotes: def<T.RestNote>('rest_notes', 'id', { id: 'text', date: 'text', kind: 'text', text: 'text', createdAt: 'text' }),
   reviews: def<T.WeeklyReview>('weekly_reviews', 'weekStart', {
     weekStart: 'text', summary: 'text', feeling: 'text', simplifyNext: 'bool', createdAt: 'text',
   }),

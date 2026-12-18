@@ -44,7 +44,89 @@ export interface UserPreferences {
   approach: TrainingApproach;
   /** Movements set aside by the user. Only the user changes this: nothing unlocks on its own. */
   movementPlan: MovementPlan;
+  /** My Weekly Rhythm: what each day of the week usually holds. Off until the user turns it on. */
+  rhythm: WeeklyRhythm;
+  /** An optional weekly rest period, such as Shabbat. Off until the user turns it on. */
+  rest: RestSettings;
 }
+
+// ── My Weekly Rhythm ─────────────────────────────────────────────────────
+export type ActivityType =
+  | 'strength' | 'kettlebell' | 'walk' | 'outdoor-walk' | 'treadmill' | 'peloton' | 'cycling' | 'swim'
+  | 'mobility' | 'stretching' | 'pt' | 'recovery' | 'custom';
+/** When in the day: an exact time, a part of the day, a window, or whenever. */
+export type TimeMode = 'specific' | 'anytime' | 'morning' | 'afternoon' | 'evening' | 'window';
+export type ActivityPlace = 'gym' | 'home' | 'outdoors' | 'pool' | 'anywhere';
+export interface PlannedActivity {
+  id: string;
+  /** 'choose' leaves it to the day itself. */
+  type: ActivityType | 'choose';
+  title: string;
+  time: TimeMode;
+  /** Minutes after midnight, for a specific time or the start of a window. */
+  start: number | null;
+  /** End of a window. */
+  end: number | null;
+  minutes: number | null;
+  places: ActivityPlace[];
+  /** A workout to follow, or null to take the next one in the rotation. */
+  templateId: string | null;
+  remind: boolean;
+  /** Something easier to do instead, in the user's words. */
+  alternative: string | null;
+  optional: boolean;
+}
+/** Strength: a Strength for Life day. Flexible: decided on the day. Rest: an intentional day off. */
+export type DayKind = 'strength' | 'active' | 'flexible' | 'rest';
+export interface RhythmDay { kind: DayKind; label: string; activities: PlannedActivity[] }
+export interface WeeklyRhythm {
+  enabled: boolean;
+  /** Sunday first, seven of them. */
+  days: RhythmDay[];
+  activeTarget: number;
+  preset: 'six-day' | null;
+}
+/** One date that differs from the usual week: changed, picked on the day, or a rest day taken. */
+export type OverrideStatus = 'rescheduled' | 'chosen' | 'rest' | 'deferred';
+export interface RhythmOverride { date: DateKey; day: RhythmDay; status: OverrideStatus; createdAt: string }
+
+/** Where an activity came from. Imports carry the other app's id, so the same one never arrives twice. */
+export type ActivitySource = 'manual' | 'apple-health' | 'health-connect';
+export type Effort = 'easy' | 'moderate' | 'hard';
+export type Comfort = 'uncomfortable' | 'okay' | 'comfortable';
+export interface ActivityLog {
+  id: string; date: DateKey; type: ActivityType; title: string;
+  minutes: number | null; distanceKm: number | null; effort: Effort | null; comfort: Comfort | null;
+  place: ActivityPlace | null; note: string;
+  source: ActivitySource;
+  /** The id in the source. A manual entry uses its own id. */
+  externalId: string;
+  startedAt: string | null; createdAt: string;
+}
+
+// ── Weekly rest ──────────────────────────────────────────────────────────
+export interface RestPlace { label: string; lat: number; lon: number }
+export interface RestSettings {
+  enabled: boolean;
+  /** 'shabbat' uses Shabbat language. 'rest' keeps it general. */
+  wording: 'shabbat' | 'rest';
+  startMode: 'custom' | 'sunset';
+  /** 0 = Sunday … 6 = Saturday. */
+  startDay: number;
+  startTime: number;
+  /** How long before sunset it begins. */
+  startOffset: number;
+  endMode: 'custom' | 'sunset' | 'nightfall';
+  endDay: number;
+  endTime: number;
+  /** Minutes after sunset that count as nightfall. The user picks this; FitBritt doesn't assume a calculation. */
+  nightfallMinutes: number;
+  place: RestPlace | null;
+  keepFood: boolean;
+  keepOther: boolean;
+  calmToday: boolean;
+}
+export interface RestNote { id: string; date: DateKey; kind: 'gratitude' | 'reflection'; text: string; createdAt: string }
 export type TrainingApproach = 'strength-for-life' | 'classic';
 /** The seven fundamental human movement patterns FitBritt is built around. */
 export type Movement = 'squat' | 'hinge' | 'lunge' | 'push' | 'pull' | 'rotation' | 'gait';

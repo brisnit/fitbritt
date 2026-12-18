@@ -2,12 +2,13 @@ import { addDays, atMinutes, minutesOfDay, toKey, weekday, type DateKey } from '
 import type { DayItem } from './day';
 import type { DayState, Frequency, NotificationCategory, NotificationPreferences, NotificationRecord, UserPreferences } from './types';
 
-export type ActionSet = 'meal' | 'gym' | 'checkin' | 'plain';
+export type ActionSet = 'meal' | 'gym' | 'checkin' | 'plain' | 'flex';
 /** The buttons on each kind of reminder, main one first. `open` ones bring FitBritt to the front. */
 export const BUTTONS: Record<ActionSet, { id: string; label: string; open: boolean }[]> = {
   meal: [{ id: 'done', label: 'Done', open: true }, { id: 'another', label: 'Show me another option', open: true }, { id: 'later', label: 'Remind me later', open: true }, { id: 'skip', label: 'Skip', open: false }],
   gym: [{ id: 'start', label: 'Open workout', open: true }, { id: 'later', label: 'Remind me later', open: true }, { id: 'skip', label: 'Skip', open: false }],
   checkin: [{ id: 'start', label: 'Check in', open: true }, { id: 'later', label: 'Remind me later', open: true }, { id: 'skip', label: 'Skip', open: false }],
+  flex: [{ id: 'choose', label: 'Choose activity', open: true }, { id: 'later', label: 'Remind me later', open: true }, { id: 'rest', label: 'Rest today', open: false }],
   plain: [{ id: 'open', label: 'Open today’s plan', open: true }, { id: 'later', label: 'Remind me later', open: true }, { id: 'skip', label: 'Skip', open: false }],
 };
 export interface PlannedNotification {
@@ -23,7 +24,7 @@ export const HORIZON_DAYS = 7;
 /** iOS keeps at most 64 pending local notifications. */
 export const MAX_PENDING = 60;
 
-const PRIORITY: string[] = ['gym', 'dinner', 'evening', 'morning', 'lunch', 'weight', 'grocery', 'breakfast', 'prep', 'bedtime', 'movement'];
+const PRIORITY: string[] = ['gym', 'flex', 'planned', 'dinner', 'evening', 'morning', 'lunch', 'weight', 'grocery', 'breakfast', 'prep', 'bedtime', 'movement'];
 
 const pick = (options: string[], date: DateKey) => options[[...date].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % options.length];
 
@@ -36,6 +37,7 @@ const COPY: Record<string, (name: string, date: DateKey) => string> = {
   prep: () => 'Busy afternoon? Let’s figure out dinner before you’re starving.',
   gym: (_, d) => pick(['Gym day. Your workout is ready.', 'Gym today. Just show up, and we’ll handle the plan.'], d),
   movement: () => 'Want to stretch your legs for a few minutes? Totally optional.',
+  flex: (n) => `Morning${n}. What kind of movement fits today?`,
   evening: () => 'How did today go? Take 20 seconds to check in.',
   weight: () => 'Weigh-in day, if you’re up for it. It’s just one data point.',
   grocery: () => 'Want to line up next week’s meals? It only takes a few taps.',
@@ -45,9 +47,23 @@ const COPY: Record<string, (name: string, date: DateKey) => string> = {
 export const inQuietHours = (m: number, p: Pick<NotificationPreferences, 'quietStart' | 'quietEnd'>) =>
   (p.quietStart === p.quietEnd ? false : p.quietStart < p.quietEnd ? m >= p.quietStart && m < p.quietEnd : m >= p.quietStart || m < p.quietEnd);
 
+/** What the weekly rhythm says about one date, for reminders. */
+export interface RhythmForDay {
+  /** Something was already logged that day, so no more movement reminders. */
+  moved: boolean;
+  /** A flexible day nobody has decided yet: ask in the morning. */
+  ask: boolean;
+  /** Something picked or planned at a time, with its heads-up time. */
+  planned: { minutes: number; title: string } | null;
+}
+
 export interface PlannerInput {
   now: Date; prefs: NotificationPreferences; schedule: UserPreferences; firstName: string;
   dayFor: (date: DateKey) => { items: DayItem[]; state: DayState };
+  /** The rhythm's view of a date, when the rhythm is on. */
+  rhythmFor?: (date: DateKey) => RhythmForDay;
+  /** True when a reminder of this category shouldn't go out at this moment, as during a weekly rest. */
+  quiet?: (at: Date, category: NotificationCategory) => boolean;
   records: readonly NotificationRecord[]; missedYesterday: boolean; weighedThisWeek: boolean; exerciseOpen: boolean;
 }
 
@@ -68,8 +84,9 @@ export function planNotifications(i: PlannerInput): PlannedNotification[] {
     const pending = (id: string) => { const st = status(id); return st !== undefined && st !== 'done' && st !== 'skipped'; };
     const wd = weekday(date);
     const calm = state.rough || state.simplified;
+    const rhythm = i.rhythmFor?.(date) ?? null;
 
-    const all: { key: string; category: NotificationCategory; minutes: number; actions: ActionSet; url: string; itemId: string | null; when: boolean; copy?: string }[] = [
+    const all: { key: string; category: NotificationCategory; minutes: number; actions: ActionSet; url: string; itemId: string | null; when: boolean; copy?: string; text?: string }[] = [
       { key: 'morning', category: 'morning', minutes: s.wakeTime + 10, actions: 'checkin', url: '/', itemId: 'morning', when: pending('morning'), copy: d === 0 && i.missedYesterday ? 'return' : 'morning' },
       ...(['breakfast', 'lunch', 'dinner'] as const).map((id) => ({
         key: id, category: 'meal' as const, minutes: (id === 'breakfast' ? s.breakfastTime : id === 'lunch' ? s.lunchTime : s.dinnerTime) - 20,
@@ -77,7 +94,9 @@ export function planNotifications(i: PlannerInput): PlannedNotification[] {
       })),
       { key: 'prep', category: 'prep', minutes: s.afternoonTime + 30, actions: 'plain', url: '/what-to-eat', itemId: 'dinner', when: pending('dinner') && !items.find((x) => x.id === 'dinner')?.mealId },
       { key: 'gym', category: 'gym', minutes: s.workoutTime - 45, actions: 'gym', url: '/workout', itemId: 'gym', when: pending('gym') && !calm && i.exerciseOpen },
-      { key: 'movement', category: 'movement', minutes: s.afternoonTime, actions: 'plain', url: '/', itemId: null, when: !pending('gym') && status('gym') !== 'done' && !calm && i.exerciseOpen },
+      { key: 'movement', category: 'movement', minutes: s.afternoonTime, actions: 'plain', url: '/', itemId: null, when: !rhythm && !pending('gym') && status('gym') !== 'done' && !calm && i.exerciseOpen },
+      { key: 'flex', category: 'gym', minutes: s.wakeTime + 30, actions: 'flex', url: '/?move=1', itemId: null, when: !!rhythm?.ask && !rhythm.moved && !calm && i.exerciseOpen },
+      { key: 'planned', category: 'gym', minutes: rhythm?.planned?.minutes ?? -1, actions: 'plain', url: '/?move=1', itemId: null, when: !!rhythm?.planned && !rhythm.moved && !pending('gym') && !calm && i.exerciseOpen, text: rhythm?.planned ? `${rhythm.planned.title} is coming up. Whatever you do counts.` : undefined },
       { key: 'evening', category: 'evening', minutes: s.eveningTime, actions: 'checkin', url: '/check-in?kind=evening', itemId: 'evening', when: pending('evening') },
       { key: 'weight', category: 'weight', minutes: s.wakeTime + 45, actions: 'plain', url: '/log-weight', itemId: null, when: wd === 1 && !calm && !(d === 0 && i.weighedThisWeek) },
       { key: 'grocery', category: 'grocery', minutes: 10 * 60 + 30, actions: 'plain', url: '/plan-week', itemId: null, when: wd === 0 && !calm },
@@ -104,9 +123,11 @@ export function planNotifications(i: PlannerInput): PlannedNotification[] {
       } else if (!prefs.categories[x.category as 'meal']) continue;
       if (minutes < 0 || minutes >= 1440 || inQuietHours(minutes, prefs)) continue;
       if (d === 0 && atMinutes(date, minutes) <= i.now) continue;
+      // Weekly rest wins over everything, snoozes included.
+      if (i.quiet?.(atMinutes(date, minutes), x.category)) continue;
       // A snooze is something the user asked for, so it skips the limit and spacing rules.
       if (!snoozed && (chosen.length + used >= limit || chosen.some((c) => Math.abs(c.minutes - minutes) < MIN_GAP))) continue;
-      const body = COPY[x.copy ?? x.key](name, date);
+      const body = x.text ?? COPY[x.copy ?? x.key](name, date);
       chosen.push({
         id, date, minutes, category: x.category, itemId: x.itemId, actions: x.actions, url: x.url,
         title: 'FitBritt', body: prefs.discreet ? 'You have a reminder.' : body,
@@ -120,7 +141,7 @@ export function planNotifications(i: PlannerInput): PlannedNotification[] {
   for (const offset of [HORIZON_DAYS, HORIZON_DAYS * 2]) {
     const date = addDays(today, offset);
     const minutes = s.wakeTime + 60;
-    if (!inQuietHours(minutes, prefs)) {
+    if (!inQuietHours(minutes, prefs) && !i.quiet?.(atMinutes(date, minutes), 'return')) {
       soon.push({
         id: `fb.${date}.return`, date, minutes, category: 'return', itemId: null, actions: 'plain', url: '/', title: 'FitBritt',
         body: prefs.discreet ? 'You have a reminder.' : `Whenever you’re ready${name}, we’ll pick up right here.`,
@@ -159,8 +180,8 @@ export function testReminder(kind: TestKind, now: Date, prefs: NotificationPrefe
   return { at, body: prefs.discreet ? 'You have a reminder.' : TEST_COPY[kind], actions: kind };
 }
 
-/** When a snoozed reminder should come back, or null if that would land in quiet hours or tomorrow. */
-export function snoozeUntil(now: Date, prefs: NotificationPreferences): Date | null {
+/** When a snoozed reminder should come back, or null if that would land in quiet hours, tomorrow or a weekly rest. */
+export function snoozeUntil(now: Date, prefs: NotificationPreferences, quiet?: (at: Date) => boolean): Date | null {
   const at = new Date(now.getTime() + prefs.snoozeMinutes * 60_000);
-  return toKey(at) !== toKey(now) || inQuietHours(minutesOfDay(at), prefs) ? null : at;
+  return toKey(at) !== toKey(now) || inQuietHours(minutesOfDay(at), prefs) || quiet?.(at) ? null : at;
 }

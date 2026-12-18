@@ -152,6 +152,24 @@ export const MIGRATIONS: string[] = [
     ease TEXT, confidence TEXT, comfort TEXT, note TEXT NOT NULL, created_at TEXT NOT NULL
   );
   `,
+  // 5: My Weekly Rhythm and weekly rest. Both start switched off, so nothing changes until the user chooses.
+  `
+  ALTER TABLE user_preferences ADD COLUMN rhythm TEXT NOT NULL DEFAULT '{"enabled":false,"days":[],"activeTarget":6,"preset":null}';
+  ALTER TABLE user_preferences ADD COLUMN rest TEXT NOT NULL DEFAULT '{"enabled":false,"wording":"shabbat","startMode":"custom","startDay":5,"startTime":1080,"startOffset":18,"endMode":"custom","endDay":6,"endTime":1140,"nightfallMinutes":45,"place":null,"keepFood":true,"keepOther":false,"calmToday":true}';
+  CREATE TABLE activities (
+    id TEXT PRIMARY KEY, date TEXT NOT NULL, type TEXT NOT NULL CHECK (type IN ('strength', 'kettlebell', 'walk', 'outdoor-walk', 'treadmill', 'peloton', 'cycling', 'swim', 'mobility', 'stretching', 'pt', 'recovery', 'custom')),
+    title TEXT NOT NULL, minutes REAL, distance_km REAL, effort TEXT, comfort TEXT, place TEXT, note TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('manual', 'apple-health', 'health-connect')), external_id TEXT NOT NULL,
+    started_at TEXT, created_at TEXT NOT NULL, UNIQUE (source, external_id)
+  );
+  CREATE INDEX activities_date ON activities (date);
+  CREATE TABLE rhythm_overrides (
+    date TEXT PRIMARY KEY, day TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('rescheduled', 'chosen', 'rest', 'deferred')), created_at TEXT NOT NULL
+  );
+  CREATE TABLE rest_notes (
+    id TEXT PRIMARY KEY, date TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('gratitude', 'reflection')), text TEXT NOT NULL, created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export async function migrate(driver: Driver): Promise<void> {

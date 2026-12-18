@@ -1,5 +1,6 @@
 import { EXERCISES } from '../content/exercises';
 import { buildStrengthForLife, EMPTY_PLAN } from '../domain/movement';
+import { DEFAULT_REST } from '../domain/rest';
 import type { HealthRestrictions, NotificationPreferences, UserPreferences, UserProfile, WorkoutTemplate, DayState } from '../domain/types';
 
 const h = (hour: number, min = 0) => hour * 60 + min;
@@ -13,6 +14,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   bedTime: h(22, 30), breakfastTime: h(8), lunchTime: h(12, 30), dinnerTime: h(18, 30), sweetTime: h(20),
   afternoonTime: h(15), eveningTime: h(21, 30), foodLikes: [], foodDislikes: [], equipment: [], gymName: '',
   haptics: true, warmupMinutes: 7, kettlebells: [], approach: 'strength-for-life', movementPlan: EMPTY_PLAN,
+  rhythm: { enabled: false, days: [], activeTarget: 6, preset: null }, rest: DEFAULT_REST,
 };
 
 /** Cautious until told otherwise: no clearance assumed, no load progression, no sauna. */

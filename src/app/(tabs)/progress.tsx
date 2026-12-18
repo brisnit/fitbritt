@@ -6,6 +6,7 @@ import { TabScreen } from '../../components/tabScreen';
 import { Button, Empty, LinkText, Row, Section, Segments, Txt } from '../../components/ui';
 import { EverydayWins } from '../../components/everydayWins';
 import { MonthlyReflection } from '../../components/monthlyReflection';
+import { WeekSummary } from '../../components/weekSummary';
 import { MovementBalance } from '../../components/movementBalance';
 import { WeightChart } from '../../components/weightChart';
 import { addDays, weekStart } from '../../domain/dates';
@@ -50,6 +51,7 @@ export default function Progress() {
 
   return (
     <TabScreen title="Progress">
+      {sel.rhythm(s).enabled && <View style={{ marginTop: space.m }}><WeekSummary /></View>}
       {!hideWeight && (
         <View style={{ marginTop: space.m }}>
           {w.current ? <>

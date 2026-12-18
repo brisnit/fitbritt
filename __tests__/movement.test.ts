@@ -190,7 +190,7 @@ describe('historical data', () => {
       const value = (v: unknown) => (typeof v === 'boolean' ? (v ? 1 : 0) : v !== null && typeof v === 'object' ? JSON.stringify(v) : v) as never;
       await d.run(`INSERT INTO ${TABLES[name].name} (${cols.map(snake).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, cols.map((c) => value(row[c])));
     };
-    const { approach: _a, movementPlan: _m, ...oldPrefs } = DEFAULT_PREFERENCES;
+    const { approach: _a, movementPlan: _m, rhythm: _r, rest: _rest, ...oldPrefs } = DEFAULT_PREFERENCES;
     await put('preferences', { ...oldPrefs, id: 'me' });
     await put('milestones', { id: 'win1', kind: 'personal', title: 'Walked to the park', targetKg: null, achievedOn: '2025-12-01', celebrated: false, userDefined: true });
     await put('templates', { id: 'tpl_a', name: 'Workout A', focus: 'My own', position: 0, items: [{ exerciseId: 'leg-press', sets: 2, reps: 12, restSec: 60 }] });

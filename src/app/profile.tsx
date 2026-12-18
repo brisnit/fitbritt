@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, BellRing, Clock, Database, HeartPulse, Ruler, Salad } from 'lucide-react-native';
+import { Bell, BellRing, CalendarDays, Clock, Database, HeartPulse, Moon, Ruler, Salad } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Button, SavedField, Page, Row, Section, Segments, ToggleRow, Txt } from '../components/ui';
@@ -30,6 +30,8 @@ export default function Profile() {
     <Page title={p.firstName || 'Your profile'}>
       {demo && <View style={{ marginTop: space.l }}><Button kind="warm" title="Leave demo mode" onPress={() => attempt(async () => { await setDemo(false); router.replace('/'); })} /></View>}
       <Section gap={0}>
+        <Row icon={CalendarDays} title="My Weekly Rhythm" detail="Each day of the week, its own plan" onPress={() => router.push('/rhythm')} />
+        <Row icon={Moon} title={sel.restSettings(s).wording === 'shabbat' ? 'Shabbat Mode' : 'Weekly rest'} detail={sel.restSettings(s).enabled ? 'On' : 'Off'} onPress={() => router.push('/rest')} />
         <Row icon={Clock} title="Schedule" detail="Weekly goal, gym days, meals and sleep" onPress={() => router.push('/schedule')} />
         <Row icon={Bell} title="Reminders" onPress={() => router.push('/notifications')} />
         <Row icon={BellRing} title="Test reminders" detail="Send one in 10 seconds" onPress={() => router.push('/test-reminders')} />

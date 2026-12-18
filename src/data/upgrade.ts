@@ -1,3 +1,4 @@
+import { DEFAULT_REST } from '../domain/rest';
 import type { ALL_TABLES } from './schema';
 
 export type TableRows = Partial<Record<keyof typeof ALL_TABLES, unknown[]>>;
@@ -25,6 +26,11 @@ const STEPS: Record<number, Step> = {
     ...t,
     ...(t.preferences && { preferences: (t.preferences as object[]).map((p) => ({ approach: 'classic', movementPlan: { deferred: [], later: [], discuss: [] }, ...p })) }),
     ...(t.milestones && { milestones: (t.milestones as object[]).map((m) => ({ movement: null, ...m })) }),
+  }),
+  // My Weekly Rhythm and weekly rest start switched off. Until the rhythm is on, it follows the gym days already set.
+  5: (t) => ({
+    ...t,
+    ...(t.preferences && { preferences: (t.preferences as object[]).map((p) => ({ rhythm: { enabled: false, days: [], activeTarget: 6, preset: null }, rest: { ...DEFAULT_REST }, ...p })) }),
   }),
 };
 

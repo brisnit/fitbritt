@@ -6,10 +6,13 @@ import { addDays, toKey, weekDays, weekStart, weekday, type DateKey } from '../d
 import { groceryNeeds, mergeGroceries, planWeek, recommend } from '../domain/food';
 import { BUILT_IN_MILESTONES, FIRST_TARGET_ID, newlyAchieved } from '../domain/milestones';
 import { snoozeUntil } from '../domain/notifications';
+import { quietDuringRest, roundPlace, validPlace } from '../domain/rest';
+import { activityDef, chosenDay, FLEX_CHOICES, isActivityType, rhythmFromSchedule, scheduleFromRhythm, sixDayPreset } from '../domain/rhythm';
 import { latestWorking } from '../domain/progression';
 import { reviewLines, shouldSimplify } from '../domain/review';
 import { reduce, sessionOutcome, createSession, trimForShort, type SessionEvent, type SessionItem, type SessionState } from '../domain/session';
 import type {
+  ActivityLog, ActivityPlace, ActivityType, Comfort, Effort, OverrideStatus, PlannedActivity, RestNote, RestSettings, RhythmDay, WeeklyRhythm,
   CheckInKind, DayState, ExerciseNote, Fullness, TemplateItem, WorkoutCollection, GroceryItem, GymMachine, HealthRestrictions, MachineSettings, Meal, MealLogKind, MealSlot, Milestone, MoodLevel,
   Movement, MovementCheck, MovementPlan, TrainingApproach, NotificationPreferences, NotificationRecord, Section, UserPreferences, UserProfile, WeekFeeling, WeightSource, WorkoutSession, WorkoutTemplate,
 } from '../domain/types';
@@ -42,6 +45,16 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
 
   const patchDay = async (r: Repos, date: DateKey, patch: Partial<DayState>) =>
     r.days.put({ ...((await r.days.get(date)) ?? emptyDay(date)), ...patch, date });
+
+  /** Only the fields a day has, with sensible bounds, so a bad edit can't break the week. */
+  const cleanDay = (d: RhythmDay): RhythmDay => ({
+    kind: d.kind, label: d.label.trim().slice(0, 80) || 'Day',
+    activities: d.kind === 'rest' ? [] : d.activities.slice(0, 4).map((a) => ({
+      ...a, title: a.title.trim().slice(0, 80) || (a.type === 'choose' ? 'Whatever fits' : activityDef(a.type).label),
+      start: a.start === null ? null : Math.max(0, Math.min(1439, a.start)), end: a.end === null ? null : Math.max(0, Math.min(1439, a.end)),
+      minutes: a.minutes === null ? null : Math.max(1, Math.min(600, a.minutes)), alternative: a.alternative?.trim().slice(0, 120) || null,
+    })),
+  });
 
   const validWeight = (kg: number) => {
     if (!Number.isFinite(kg) || kg < MIN_KG || kg > MAX_KG) throw new Error('That weight is outside the range FitBritt can record.');
@@ -174,6 +187,98 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
      * Switches training approach, only after the user confirms. The current workouts are saved as collections
      * first, so nothing is lost and they can be started or brought back at any time.
      */
+    // ── My Weekly Rhythm ────────────────────────────────────────────────
+    /** The six-day preset. Workouts, history and everything saved stay exactly as they are. */
+    activateSixDay: () => store.write(async (r) => {
+      const p = sel.prefs(s());
+      const days = sixDayPreset(s().templates.map((t) => ({ id: t.id, focus: t.focus })));
+      const rhythm: WeeklyRhythm = { enabled: true, days, activeTarget: 6, preset: 'six-day' };
+      await r.preferences.put({ ...p, rhythm, ...scheduleFromRhythm(rhythm), weeklyTarget: 3, id: 'me' });
+    }),
+    /** Start from the gym days already set, and change it from there. */
+    enableRhythm: () => store.write(async (r) => {
+      const p = sel.prefs(s());
+      await r.preferences.put({ ...p, rhythm: { ...rhythmFromSchedule(p), enabled: true, activeTarget: p.rhythm.activeTarget }, id: 'me' });
+    }),
+    disableRhythm: () => store.write(async (r) => { const p = sel.prefs(s()); await r.preferences.put({ ...p, rhythm: { ...p.rhythm, enabled: false }, id: 'me' }); }),
+    /** Changes every week's occurrence of one weekday. */
+    setRhythmDay: (weekdayIndex: number, day: RhythmDay) => store.write(async (r) => {
+      if (weekdayIndex < 0 || weekdayIndex > 6) throw new Error('That isn’t a day of the week.');
+      const p = sel.prefs(s());
+      const days = sel.rhythm(s()).days.map((d, i) => (i === weekdayIndex ? cleanDay(day) : d));
+      const rhythm: WeeklyRhythm = { ...sel.rhythm(s()), days, enabled: true, preset: null };
+      await r.preferences.put({ ...p, rhythm, ...scheduleFromRhythm(rhythm), id: 'me' });
+    }),
+    setActiveTarget: (n: number) => store.write(async (r) => {
+      const p = sel.prefs(s());
+      await r.preferences.put({ ...p, rhythm: { ...p.rhythm, activeTarget: Math.max(0, Math.min(7, Math.round(n))) }, id: 'me' });
+    }),
+    /** Changes one date only. The rest of the week, and the rotation, carry on as usual. */
+    setDayOverride: (date: DateKey, day: RhythmDay, status: OverrideStatus = 'rescheduled') => store.write(async (r) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('That date doesn’t look right.');
+      await r.rhythmOverrides.put({ date, day: cleanDay(day), status, createdAt: iso() });
+    }),
+    clearDayOverride: (date: DateKey) => store.write((r) => r.rhythmOverrides.remove(date)),
+    /** What a flexible day turned into. Picking rest is a whole answer, never a shortfall. */
+    chooseToday: (date: DateKey, choiceId: string, minutes: number | null, time: Pick<PlannedActivity, 'time' | 'start' | 'end'> = { time: 'anytime', start: null, end: null }, title?: string) => store.write(async (r) => {
+      const choice = FLEX_CHOICES.find((c) => c.id === choiceId);
+      if (!choice) throw new Error('Pick one of the options.');
+      if (minutes !== null && (!Number.isFinite(minutes) || minutes < 1 || minutes > 600)) throw new Error('Pick a time between 1 minute and 10 hours.');
+      const { day, status } = chosenDay(sel.rhythmDay(s(), date).usual, choice, minutes, time, title);
+      await r.rhythmOverrides.put({ date, day, status, createdAt: iso() });
+    }),
+
+    // ── Activities ──────────────────────────────────────────────────────
+    /** Quick logging. Only the kind is needed. Any day up to today, so it can be added afterwards. */
+    logActivity: (e: { date: DateKey; type: ActivityType; title?: string; minutes?: number | null; distanceKm?: number | null; effort?: Effort | null; comfort?: Comfort | null; place?: ActivityPlace | null; note?: string }) => store.write(async (r) => {
+      if (!isActivityType(e.type)) throw new Error('Pick a kind of activity.');
+      if (e.date > todayKey()) throw new Error('Activities can be logged for today or earlier.');
+      const minutes = e.minutes ?? null;
+      if (minutes !== null && (!Number.isFinite(minutes) || minutes <= 0 || minutes > 600)) throw new Error('Minutes should be between 1 and 600.');
+      const distanceKm = e.distanceKm ?? null;
+      if (distanceKm !== null && (!Number.isFinite(distanceKm) || distanceKm <= 0 || distanceKm > 200)) throw new Error('That distance looks off. Check it and try again.');
+      const note = (e.note ?? '').trim();
+      if (note.length > 280) throw new Error('Keep the note to 280 characters.');
+      const id = newId('act');
+      await r.activities.put({
+        id, date: e.date, type: e.type, title: (e.title ?? '').trim() || activityDef(e.type).label, minutes, distanceKm, effort: e.effort ?? null, comfort: e.comfort ?? null,
+        place: e.place ?? null, note, source: 'manual', externalId: id, startedAt: null, createdAt: iso(),
+      });
+    }),
+    deleteActivity: (id: string) => store.write((r) => r.activities.remove(id)),
+    /**
+     * For a future Apple Health or Health Connect import. Each record carries its id in the source, so importing
+     * the same thing twice changes nothing.
+     */
+    importActivities: (list: Omit<ActivityLog, 'id' | 'createdAt'>[]) => store.write(async (r) => {
+      let added = 0;
+      for (const a of list) {
+        if (a.source === 'manual' || !isActivityType(a.type) || !a.externalId) continue;
+        if (s().activities.some((x) => x.source === a.source && x.externalId === a.externalId)) continue;
+        await r.activities.put({ ...a, id: newId('act'), createdAt: iso() });
+        added++;
+      }
+      return added;
+    }),
+
+    // ── Weekly rest ─────────────────────────────────────────────────────
+    updateRest: (patch: Partial<RestSettings>) => store.write(async (r) => {
+      const p = sel.prefs(s());
+      const rest = { ...p.rest, ...patch };
+      for (const k of ['startTime', 'endTime'] as const) if (rest[k] < 0 || rest[k] >= 1440) throw new Error('Pick a time of day.');
+      if (rest.startOffset < 0 || rest.startOffset > 120 || rest.nightfallMinutes < 0 || rest.nightfallMinutes > 120) throw new Error('Pick between 0 and 120 minutes.');
+      if (rest.place && !validPlace(rest.place.lat, rest.place.lon)) throw new Error('Those coordinates don’t look right.');
+      if (rest.place) rest.place = { label: rest.place.label.slice(0, 60), ...roundPlace(rest.place.lat, rest.place.lon) };
+      await r.preferences.put({ ...p, rest, id: 'me' });
+    }),
+    addRestNote: (kind: RestNote['kind'], text: string, date = todayKey()) => store.write(async (r) => {
+      const t = text.trim();
+      if (!t) throw new Error('Write a few words first.');
+      if (t.length > 500) throw new Error('Keep it to 500 characters.');
+      await r.restNotes.put({ id: newId('rn'), date, kind, text: t, createdAt: iso() });
+    }),
+    deleteRestNote: (id: string) => store.write((r) => r.restNotes.remove(id)),
+
     switchApproach: (approach: TrainingApproach) => store.write(async (r) => {
       if (approach !== 'strength-for-life' && approach !== 'classic') throw new Error('Choose a training approach.');
       if (sel.activeSession(s())) throw new Error('Finish or stop the workout in progress first.');
@@ -483,7 +588,8 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
     recordNotification: (n: NotificationRecord) => store.write((r) => r.notifications.put(n)),
     /** Returns false when a snooze would land in quiet hours or tomorrow. */
     async snooze(n: Pick<NotificationRecord, 'id' | 'date' | 'category' | 'itemId'>): Promise<boolean> {
-      const at = snoozeUntil(clock(), sel.notificationPrefs(s()));
+      const rest = sel.restSettings(s());
+      const at = snoozeUntil(clock(), sel.notificationPrefs(s()), (when) => !!sel.restNow(s(), when) && quietDuringRest(n.category, rest));
       await store.write((r) => r.notifications.put({ ...n, fireAt: (at ?? clock()).toISOString(), status: at ? 'snoozed' : 'skipped' }));
       return at !== null;
     },

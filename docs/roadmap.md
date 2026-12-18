@@ -22,6 +22,25 @@ Strength for Life is the main approach for new installs. It's built on seven mov
 
 Movement Balance appears on the Workout and Progress screens. Each movement has its own page. You can defer a movement, save it for later or mark it to discuss with your physical therapist. Movement wins and check-ins are logged, and a monthly reflection is written only from what you logged. Existing installs stay on their current plan until you choose to switch, and switching saves your current workouts as collections first.
 
+## Done • My Weekly Rhythm
+
+**MY WEEKLY RHYTHM**
+Six days of movement.
+One intentional day of rest.
+Strength for life.
+
+- **Each day has its own plan:** activity, time (exact, part of the day, a window or anytime), duration, place, workout, reminders, an easier alternative, and optional extra activities.
+- **Six-day preset:** strength on Monday, Wednesday and Friday at 6:00 AM, flexible days on Sunday, Tuesday and Thursday, and rest on Saturday.
+- **Flexible days** ask what fits and how much time you have, and offer ideas within your range settings.
+- **Changes** apply to one date or to every week, without disturbing the workout rotation.
+- **Quick activity logging** covers 13 kinds, with optional distance, effort, comfort and notes, and works for earlier days.
+- **Separate weekly goals:** active days (default 6), strength sessions (default 3), gym visits, and intentional rest.
+- **Shabbat Mode** (or a general weekly rest) runs from set times or from minutes around a sunset worked out on the device, ending at sunset, nightfall or a set time. It follows local time, including daylight saving.
+  - Exercise reminders stay quiet, and food and other reminders are your choice.
+  - No workouts are scheduled, nothing needs making up, and snoozes respect the boundary.
+  - Today becomes a quieter screen.
+- **Ready for Apple Health and Health Connect:** activities carry a source and that source's id, so imports can't create duplicates.
+
 ## Now
 
 - Demonstrations for the 12 new Strength for Life exercises, which cover lunge, rotation and gait. Treadmill walking and seated rotation also need demonstrations.
@@ -34,7 +53,7 @@ Movement Balance appears on the Workout and Progress screens. Each movement has 
 
 ## Later
 
-- Apple Health integration.
+- Apple Health and Health Connect imports into the activity log, matched by source id so nothing is counted twice.
 - A native Apple Watch companion app. It would cover walking distance, walking consistency, workout duration, activity history, Strength for Life sessions, movement pattern history, rest timers, exercise completion and comfort ratings you enter yourself. The PWA keeps working without it.
 - Workout controls and rest timers on the wrist.
 - Automatic activity tracking.

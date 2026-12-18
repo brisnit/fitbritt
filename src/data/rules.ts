@@ -25,11 +25,12 @@ export const NULLABLE: Partial<Record<Name, string[]>> = {
   notifications: ['itemId'],
   milestones: ['targetKg', 'achievedOn', 'movement'],
   movementChecks: ['ease', 'confidence', 'comfort'],
+  activities: ['minutes', 'distanceKm', 'effort', 'comfort', 'place', 'startedAt'],
   reviews: ['feeling'],
 };
 
 export const UNIQUE: Partial<Record<Name, string[]>> = {
-  moves: ['fromDate'], plans: ['date', 'slot'], groceryLists: ['weekStart'], checkIns: ['date', 'kind'],
+  moves: ['fromDate'], plans: ['date', 'slot'], groceryLists: ['weekStart'], checkIns: ['date', 'kind'], activities: ['source', 'externalId'],
 };
 
 /** Child table, the column that points at its parent, and the parent. Removing the parent removes the child. */
@@ -40,6 +41,7 @@ export const CHILDREN: { table: Name; column: string; parent: Name }[] = [
 ];
 
 const single = (r: Row) => r.id === 'me';
+const ACTIVITY_TYPES = ['strength', 'kettlebell', 'walk', 'outdoor-walk', 'treadmill', 'peloton', 'cycling', 'swim', 'mobility', 'stretching', 'pt', 'recovery', 'custom'];
 export const CHECKS: Partial<Record<Name, (row: Row) => boolean>> = {
   profile: single, health: single, notificationPrefs: single,
   weights: (r) => (r.kg as number) >= 27 && (r.kg as number) <= 454,
@@ -48,5 +50,8 @@ export const CHECKS: Partial<Record<Name, (row: Row) => boolean>> = {
   workingWeights: (r) => (r.load as number) >= 0,
   machineSettings: (r) => r.count === null || r.count === 1 || r.count === 2,
   preferences: (r) => r.id === 'me' && (r.approach === 'strength-for-life' || r.approach === 'classic'),
+  activities: (r) => ACTIVITY_TYPES.includes(r.type as string) && ['manual', 'apple-health', 'health-connect'].includes(r.source as string),
+  rhythmOverrides: (r) => ['rescheduled', 'chosen', 'rest', 'deferred'].includes(r.status as string),
+  restNotes: (r) => r.kind === 'gratitude' || r.kind === 'reflection',
   movementChecks: (r) => ['squat', 'hinge', 'lunge', 'push', 'pull', 'rotation', 'gait'].includes(r.movement as string),
 };

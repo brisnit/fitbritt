@@ -6,7 +6,6 @@ import { formatDate, minutesOfDay, relativeDay } from '../domain/dates';
 import { recommend, slotForTime } from '../domain/food';
 import { FOCUS_LABEL, ROUGH_CHOICES, ROUGH_OPENING, roughReply, SUPPORT_NOTE, type RoughAction, type RoughChoice } from '../domain/roughDay';
 import type { Meal } from '../domain/types';
-import { moveOptions } from '../domain/workoutSchedule';
 import { useApp } from '../state/app';
 import * as sel from '../state/selectors';
 import { space } from '../theme';
@@ -74,7 +73,7 @@ export default function RoughDay() {
         {note && <Rise><Txt v="title" accessibilityLiveRegion="polite">{note}</Txt></Rise>}
         {reply && !note && !meals && !moving && reply.actions.map((a, i) => <Button key={a.id} kind={i === 0 ? 'primary' : 'secondary'} title={a.label} onPress={() => act(a.id)} />)}
         {meals?.map((m, i) => <Rise key={m.id} delay={i * 60}><Row title={m.name} detail={`${m.minutes} min. ${m.portions.map((p) => p.label).slice(0, 2).join(', ')}`} onPress={() => router.replace(`/meal/${m.id}`)} /></Rise>)}
-        {moving && moveOptions(date, sel.prefs(s).workoutDays, [...s.moves]).map((d) => <Button key={d} kind="secondary" title={relativeDay(d, date)} onPress={() => attempt(async () => { await actions.moveWorkout(date, d); finish(`Moved to ${formatDate(d)}. Today’s a rest day.`); })} />)}
+        {moving && sel.moveTargets(s, date).map((d) => <Button key={d} kind="secondary" title={relativeDay(d, date)} onPress={() => attempt(async () => { await actions.moveWorkout(date, d); finish(`Moved to ${formatDate(d)}. Today’s a rest day.`); })} />)}
       </View>
       <Txt v="small" color="muted" style={{ marginTop: space.xxl }}>{SUPPORT_NOTE}</Txt>
     </Page>

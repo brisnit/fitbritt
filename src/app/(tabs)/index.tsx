@@ -1,11 +1,15 @@
 import { useRouter } from 'expo-router';
-import { Check, Circle, CloudRain } from 'lucide-react-native';
+import { CalendarDays, Check, Circle, CloudRain } from 'lucide-react-native';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Celebration } from '../../components/celebration';
 import { Notices } from '../../components/notices';
 import { NextMoveCard } from '../../components/nextMove';
 import { TabScreen } from '../../components/tabScreen';
+import { RestToday } from '../../components/restToday';
 import { TodayCards } from '../../components/todayCards';
+import { TodayMovement } from '../../components/todayMovement';
+import { WeekSummary } from '../../components/weekSummary';
 import { Button, LinkText, Panel, Press, Rise, Row, Section, Txt } from '../../components/ui';
 import { addDays, formatDate, formatTime, weekStart, weekday } from '../../domain/dates';
 import { greeting, type DayItem } from '../../domain/day';
@@ -22,6 +26,13 @@ export default function Today() {
   const reviewWeek = weekday(t.date) === 0 ? weekStart(t.date) : weekday(t.date) <= 2 ? addDays(weekStart(t.date), -7) : null;
   const hasHistory = reviewWeek !== null && sel.allActiveDates(s).some((d) => d >= reviewWeek && d <= addDays(reviewWeek, 6));
   const reviewDue = hasHistory && !s.reviews.some((r) => r.weekStart === reviewWeek);
+  const restPeriod = sel.restNow(s, now);
+  const [showAll, setShowAll] = useState(false);
+  const rhythmOn = sel.rhythm(s).enabled;
+
+  if (restPeriod && sel.restSettings(s).calmToday && !showAll) {
+    return <TabScreen><RestToday period={restPeriod} onShowAll={() => setShowAll(true)} /></TabScreen>;
+  }
 
   return (
     <>
@@ -43,8 +54,11 @@ export default function Today() {
           </Panel>
         )}
         <Rise><NextMoveCard today={t} now={now} /></Rise>
+        <TodayMovement date={t.date} />
 
-        <TodayCards week={t.week} date={t.date} />
+        {rhythmOn ? <View style={{ marginTop: space.m }}><WeekSummary /></View> : <TodayCards week={t.week} date={t.date} />}
+        {rhythmOn && !sel.prefs(s).hideWeight && <TodayCards week={t.week} date={t.date} weightOnly />}
+        {!rhythmOn && <View style={{ marginTop: space.l }}><Row icon={CalendarDays} title="My Weekly Rhythm" detail="Six days of movement. One intentional day of rest." onPress={() => router.push('/rhythm')} last /></View>}
 
         {reviewDue && <View style={{ marginTop: space.l }}><Row title="Your week in review" detail="A quick look back, and one idea" onPress={() => router.push(`/weekly-review?week=${reviewWeek}`)} last /></View>}
 
