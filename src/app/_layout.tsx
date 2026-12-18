@@ -15,6 +15,7 @@ import { BrandMark } from '../components/brand';
 import { DialogHost } from '../components/dialogHost';
 import { StatusBarStrip } from '../components/statusBarStrip';
 import { Button, Txt } from '../components/ui';
+import { UpdateBanner } from '../components/update';
 import { handleResponse, onNotificationResponse } from '../services/notifications';
 import { prune } from '../services/downloads';
 import { onOpenUrl, reloadApp, started, WEB } from '../services/platform';
@@ -123,6 +124,7 @@ function Navigator() {
         {SHEETS.map((name) => <Stack.Screen key={name} name={name} options={{ presentation: 'modal' }} />)}
       </Stack>
       {WEB && mode === 'light' && <StatusBarStrip />}
+      {WEB && onboarded && <UpdateBanner />}
       {!onboarded && path !== '/onboarding' && path !== '/install' && <Redirect href="/onboarding" />}
     </>
   );

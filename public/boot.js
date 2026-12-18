@@ -148,35 +148,103 @@
   }
 
   // ── Offline copies and updates ───────────────────────────────────────────
+  // Each build writes its version into the page, so the copy on this device always knows which one it is. It's
+  // compared with the live /version.json when the app opens, whenever it comes back to the front, and every half
+  // hour while it's open. An update only swaps the app's own files: saved data lives in IndexedDB and is never touched.
+  var meta = document.querySelector('meta[name="fitbritt-version"]');
+  var mine = meta && /^[0-9a-f]{12}$/.test(meta.content) ? meta.content : null;
+  var builtMeta = document.querySelector('meta[name="fitbritt-built"]');
+  // Remembered across launches, so reopening the app mid-workout doesn't swap versions under it either.
+  var kept = { get: function () { try { return localStorage.getItem('fitbritt.workout') === '1'; } catch (e) { return false; } }, set: function (v) { try { if (v) localStorage.setItem('fitbritt.workout', '1'); else localStorage.removeItem('fitbritt.workout'); } catch (e) { /* blocked */ } } };
+  var state = { installed: mine, built: builtMeta ? builtMeta.content : null, latest: null, status: 'idle', checkedAt: null, busy: kept.get() };
+  var reg = null, checking = null, RECHECK = 60000;
+  function tell() { window.dispatchEvent(new Event('fitbritt:update')); }
+  function set(status) { state.status = status; window.fitbritt.updateReady = status === 'ready'; tell(); }
+
   function activate(worker) { if (!worker) return; swapping = true; worker.postMessage({ type: 'activate' }); }
   var touched = false;
   ['pointerdown', 'keydown'].forEach(function (n) { window.addEventListener(n, function () { touched = true; }, { capture: true, once: true }); });
+  /** Typing, or in the middle of a workout: never a moment to reload. */
+  function interrupting() { return state.busy || /^\/(session|stop-workout)/.test(location.pathname) || !!(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)); }
   function found(worker, atLaunch) {
     if (!navigator.serviceWorker.controller) return; // The first visit. This isn't an update.
     waiting = worker;
-    // Nobody has done anything yet, so switch now. Otherwise the app asks.
-    if (!isReady || (atLaunch && !touched)) activate(worker);
-    else { window.fitbritt.updateReady = true; window.dispatchEvent(new Event('fitbritt:update')); }
+    // Before anything is on screen there's nothing to interrupt, so switch now. Otherwise the app asks.
+    if ((!isReady || (atLaunch && !touched)) && !interrupting()) { activate(worker); return; }
+    set('ready');
   }
-  function watch(reg) {
-    if (reg.waiting) found(reg.waiting, true);
-    reg.addEventListener('updatefound', function () {
-      var w = reg.installing;
-      if (w) w.addEventListener('statechange', function () { if (w.state === 'installed') found(w); });
+  function follow(w) {
+    if (!w) return;
+    if (state.status !== 'ready') set('downloading');
+    w.addEventListener('statechange', function () {
+      if (w.state === 'installed') found(w);
+      else if (w.state === 'redundant' && !waiting && state.status === 'downloading') set('error');
     });
+  }
+  function latest() {
+    return new Promise(function (resolve) {
+      var over = false, end = function (v) { if (!over) { over = true; resolve(v); } };
+      setTimeout(function () { end(null); }, 8000);
+      fetch('/version.json?' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { end(j && typeof j.version === 'string' ? j.version : null); }, function () { end(null); });
+    });
+  }
+  /** Asks the server which version is live, and starts downloading it if it's newer. Never reloads by itself. */
+  function check() {
+    if (checking) return checking;
+    if (state.status !== 'ready' && state.status !== 'downloading') set('checking');
+    checking = Promise.all([latest(), reg ? reg.update().catch(function () {}) : null]).then(function (r) {
+      state.checkedAt = new Date().toISOString(); state.latest = r[0];
+      if (waiting) set('ready');
+      else if (!r[0]) set(navigator.onLine === false ? 'offline' : 'error');
+      else if (r[0] === state.installed) set('current');
+      else if (reg && reg.installing) follow(reg.installing);
+      else if (reg && reg.waiting) found(reg.waiting);
+      // Newer on the server, but nothing to install yet: the deployment is still spreading. Next check picks it up.
+      else set(reg ? 'downloading' : 'unsupported');
+      checking = null;
+      return state;
+    });
+    return checking;
+  }
+  function watch(r) {
+    reg = r;
+    if (reg.waiting) found(reg.waiting, true);
+    if (reg.installing) follow(reg.installing);
+    reg.addEventListener('updatefound', function () { follow(reg.installing); });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { hiddenAt = Date.now(); return; }
-      // Back after a while, on a main screen with nothing half typed: a good moment to switch.
-      if (waiting && hiddenAt && Date.now() - hiddenAt > AWAY && /^\/(workout|food|progress|coach)?$/.test(location.pathname) && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { activate(waiting); return; }
-      if (Date.now() - checkedAt > CHECK) { checkedAt = Date.now(); reg.update().catch(function () {}); }
+      // Back after a while, on a main screen, not mid-workout or mid-typing: a good moment to switch.
+      if (waiting && hiddenAt && Date.now() - hiddenAt > AWAY && /^\/(workout|food|progress|coach)?$/.test(location.pathname) && !interrupting()) { activate(waiting); return; }
+      if (Date.now() - checkedAt > RECHECK) { checkedAt = Date.now(); check(); }
     });
+    // iPhones often show an installed app again without any visibility change, so this catches those too.
+    window.addEventListener('pageshow', function (e) { if (e.persisted && Date.now() - checkedAt > RECHECK) { checkedAt = Date.now(); check(); } });
+    setInterval(function () { if (!document.hidden && Date.now() - checkedAt > CHECK) { checkedAt = Date.now(); check(); } }, 60000);
     checkedAt = Date.now();
+    check();
   }
   if ('serviceWorker' in navigator && !/^(19000|8081)$/.test(location.port)) {
     navigator.serviceWorker.addEventListener('controllerchange', function () { if (swapping) { swapping = false; location.reload(); } });
-    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(watch, function () { /* Works without it, just not offline. */ });
-  }
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(watch, function () { state.status = 'unsupported'; });
+  } else state.status = 'unsupported';
 
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.fitbrittPrompt = e; });
-  window.fitbritt = { ready: ready, updateReady: false, update: function () { if (waiting) activate(waiting); else location.reload(); }, reload: function () { location.reload(); } };
+  window.fitbritt = {
+    ready: ready, updateReady: false, reload: function () { location.reload(); },
+    state: function () { return { installed: state.installed, built: state.built, latest: state.latest, status: state.status, checkedAt: state.checkedAt }; },
+    check: function () { return reg ? check() : Promise.resolve(state); },
+    /** Mid-workout, the app says so, and nothing switches until it's over. */
+    busy: function (yes) {
+      var was = state.busy; state.busy = !!yes; kept.set(state.busy);
+      if (was && !state.busy && waiting) set('ready');
+    },
+    /** Only ever from a tap. Returns false if now isn't a good moment. */
+    update: function () {
+      if (state.busy) return false;
+      if (waiting) { activate(waiting); return true; }
+      location.reload(); return true;
+    }
+  };
 })();

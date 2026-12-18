@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { storageStatus, type StorageStatus } from '../services/database';
 import { exportBackup } from '../services/files';
-import { applyUpdate, installHelp, onUpdateReady, recall, remember, WEB } from '../services/platform';
+import { installHelp, recall, remember, WEB } from '../services/platform';
 import { useApp, useNow } from '../state/app';
 import * as sel from '../state/selectors';
 import { space } from '../theme';
@@ -18,17 +18,13 @@ function WebNotices() {
   const { s, attempt, demo } = useApp();
   const router = useRouter();
   const now = useNow().getTime();
-  const [update, setUpdate] = useState(false);
   const [status, setStatus] = useState<StorageStatus | null>(null);
   const [, redraw] = useState(0);
-  useEffect(() => onUpdateReady(() => setUpdate(true)), []);
   useEffect(() => { storageStatus().then(setStatus, () => undefined); }, [s]);
   const hide = (id: string, days: number) => { remember(`later.${id}`, String(now + days * DAY)); redraw((n) => n + 1); };
   const hidden = (id: string) => Number(recall(`later.${id}`)) > now;
 
-  if (update && !hidden('update')) {
-    return <Note title="A new version is ready" body="It takes a second, and your data stays put." main="Update now" onMain={applyUpdate} onLater={() => hide('update', 1)} />;
-  }
+  // A ready update has its own banner on every screen: see update.tsx.
   if (demo) return null;
   if (installHelp() && !hidden('install')) {
     return <Note title="Add FitBritt to your Home Screen" body="Right now you’re in a browser tab, which can lose your data if it isn’t opened for a while." main="Show me how" onMain={() => router.push('/install')} onLater={() => hide('install', 1)} />;

@@ -27,5 +27,10 @@ const worker = readFileSync(join(root, 'web/sw.js'), 'utf8');
 const version = hash.update(worker).digest('hex').slice(0, 12);
 
 writeFileSync(join(dist, 'sw.js'), worker.replace("'__VERSION__'", JSON.stringify(version)).replace('__FILES__', JSON.stringify(['/', ...keep])));
-writeFileSync(join(dist, 'version.json'), JSON.stringify({ version }));
+const built = new Date().toISOString().slice(0, 10);
+writeFileSync(join(dist, 'version.json'), JSON.stringify({ version, built }));
+// The page carries its own version, so an installed copy can tell whether it's behind. Added after hashing.
+const page = readFileSync(join(dist, 'index.html'), 'utf8');
+if (!page.includes('<meta charset="utf-8" />')) throw new Error('index.html changed shape; update build-web.mjs.');
+writeFileSync(join(dist, 'index.html'), page.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta name="fitbritt-version" content="${version}" />\n    <meta name="fitbritt-built" content="${built}" />`));
 console.log(`Version ${version}, with ${keep.length + 1} files kept offline.`);

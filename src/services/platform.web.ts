@@ -1,10 +1,13 @@
-import type { InstallHelp } from './platform';
+import type { InstallHelp, UpdateState } from './platform';
 
 export { recall, remember } from './small.web';
 export const WEB = true;
 
 /** Set up by public/boot.js, which runs before the app. */
-interface Boot { ready(): void; updateReady: boolean; update(): void; reload(): void }
+interface Boot {
+  ready(): void; updateReady: boolean; update(): boolean; reload(): void;
+  state?(): UpdateState; check?(): Promise<UpdateState>; busy?(yes: boolean): void;
+}
 interface PromptEvent extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
 declare global { interface Window { fitbritt?: Boot; fitbrittPrompt?: PromptEvent | null } }
 
@@ -25,12 +28,19 @@ export async function promptInstall(): Promise<boolean> {
 
 export const started = () => window.fitbritt?.ready();
 export const reloadApp = () => (window.fitbritt ? window.fitbritt.reload() : window.location.reload());
-export function onUpdateReady(listener: () => void): () => void {
-  if (window.fitbritt?.updateReady) listener();
+export function onUpdateChange(listener: () => void): () => void {
   window.addEventListener('fitbritt:update', listener);
   return () => window.removeEventListener('fitbritt:update', listener);
 }
-export const applyUpdate = () => window.fitbritt?.update();
+/** Older copies of boot.js only know about updateReady, so this still answers for them. */
+export function updateState(): UpdateState {
+  const b = window.fitbritt;
+  if (b?.state) return b.state();
+  return { installed: null, built: null, latest: null, status: b?.updateReady ? 'ready' : 'unsupported', checkedAt: null };
+}
+export const checkForUpdates = async (): Promise<UpdateState> => (window.fitbritt?.check ? window.fitbritt.check() : updateState());
+export const setBusy = (yes: boolean) => window.fitbritt?.busy?.(yes);
+export const applyUpdate = (): boolean => window.fitbritt?.update() ?? false;
 
 /** A reminder tapped while the app was already open. */
 export function onOpenUrl(listener: (url: string) => void): () => void {

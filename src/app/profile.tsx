@@ -1,10 +1,12 @@
 import { useRouter } from 'expo-router';
 import { Bell, BellRing, Clock, Database, HeartPulse, Ruler, Salad } from 'lucide-react-native';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Button, SavedField, Page, Row, Section, Segments, ToggleRow, Txt } from '../components/ui';
+import { shortVersion, UPDATE_TEXT, useUpdate } from '../components/update';
 import type { ThemeMode, Units } from '../domain/types';
 import { CM_PER_IN, formatHeight, formatNumber, parseWeight, toDisplayWeight, weightUnit } from '../domain/units';
-import { WEB } from '../services/platform';
+import { applyUpdate, checkForUpdates, WEB } from '../services/platform';
 import { notify, useApp } from '../state/app';
 import * as sel from '../state/selectors';
 import { space } from '../theme';
@@ -48,7 +50,33 @@ export default function Profile() {
         <Segments<Units> options={[{ id: 'imperial', label: 'Pounds and feet' }, { id: 'metric', label: 'Kilos and cm' }]} value={prefs.units} onChange={(units) => attempt(() => actions.updatePrefs({ units }))} />
         <View><ToggleRow title="Hide weight" detail="Focus on habits. Your history is kept." value={prefs.hideWeight} onChange={(hideWeight) => attempt(() => actions.updatePrefs({ hideWeight }))} last={WEB} />{!WEB && <ToggleRow title="Vibration" value={prefs.haptics} onChange={(haptics) => attempt(() => actions.updatePrefs({ haptics }))} last />}</View>
       </Section>
+      {WEB && <AppVersion />}
       <Txt v="caption" color="muted" style={{ marginTop: space.xl }}>FitBritt supports habits and fitness. It isn’t a medical device and can’t clear you for exercise.</Txt>
     </Page>
+  );
+}
+
+/** Which version is on this device, which is live, and a way to check by hand. */
+function AppVersion() {
+  const { s, attempt } = useApp();
+  const update = useUpdate();
+  const [busy, setBusy] = useState(false);
+  const working = !!sel.activeSession(s);
+  const checked = update.checkedAt ? new Date(update.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null;
+  const behind = !!update.latest && !!update.installed && update.latest !== update.installed;
+  const check = () => { setBusy(true); void checkForUpdates().finally(() => setBusy(false)); };
+  return (
+    <Section title="App version">
+      <View accessible accessibilityLabel={`Installed version ${shortVersion(update.installed)}${update.latest ? `. Latest version ${shortVersion(update.latest)}` : ''}. ${UPDATE_TEXT[update.status]}`} style={{ gap: space.xs }}>
+        <Txt>Installed: <Txt v="strong">{shortVersion(update.installed)}</Txt>{update.built ? <Txt color="muted">{`, built ${update.built}`}</Txt> : null}</Txt>
+        <Txt>Latest: <Txt v="strong">{update.latest ? shortVersion(update.latest) : 'not checked'}</Txt>{update.latest && !behind && update.installed ? <Txt color="muted"> (same)</Txt> : null}</Txt>
+        <Txt v="small" color="muted">{UPDATE_TEXT[update.status]}{checked && update.status !== 'checking' ? ` Last checked at ${checked}.` : ''}</Txt>
+      </View>
+      {update.status === 'ready' && (working
+        ? <Txt v="small" color="muted">You’re in the middle of a workout. The update will wait until you finish.</Txt>
+        : <Button title="Update now" onPress={() => { void attempt(async () => { if (!applyUpdate()) throw new Error('Finish or stop your workout first, then update.'); }); }} />)}
+      <Button kind="secondary" title={busy || update.status === 'checking' ? 'Checking…' : 'Check for updates'} disabled={busy || update.status === 'checking'} onPress={check} />
+      <Txt v="caption" color="muted">Updates only replace the app itself. Your data, workout history and settings stay on this device untouched.</Txt>
+    </Section>
   );
 }
