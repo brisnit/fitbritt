@@ -5,9 +5,9 @@ create extension if not exists pgtap with schema extensions;
 select plan(48);
 
 insert into auth.users (id, email) values
-  ('00000000-0000-4000-a000-00000000000a', 'ava@example.test'),
-  ('00000000-0000-4000-a000-00000000000b', 'ben@example.test'),
-  ('00000000-0000-4000-a000-00000000000c', 'cal@example.test');
+  ('00000000-0000-4000-a000-00000000000a', 'ava.dbtest@example.test'),
+  ('00000000-0000-4000-a000-00000000000b', 'ben.dbtest@example.test'),
+  ('00000000-0000-4000-a000-00000000000c', 'cal.dbtest@example.test');
 
 create temp table kept (name text primary key, value text);
 grant all on kept to authenticated, anon;

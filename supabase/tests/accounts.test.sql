@@ -4,9 +4,9 @@ create extension if not exists pgtap with schema extensions;
 select plan(17);
 
 insert into auth.users (id, email) values
-  ('00000000-0000-4000-a000-00000000000a', 'ava@example.test'),
-  ('00000000-0000-4000-a000-00000000000b', 'ben@example.test'),
-  ('00000000-0000-4000-a000-00000000000c', 'cal@example.test');
+  ('00000000-0000-4000-a000-00000000000a', 'ava.dbtest@example.test'),
+  ('00000000-0000-4000-a000-00000000000b', 'ben.dbtest@example.test'),
+  ('00000000-0000-4000-a000-00000000000c', 'cal.dbtest@example.test');
 
 create function pg_temp.act(who text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub',
