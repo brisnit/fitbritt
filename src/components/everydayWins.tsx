@@ -3,17 +3,21 @@ import { View } from 'react-native';
 import { space } from '../theme';
 import { addDays, formatDate, relativeDay, weekStart } from '../domain/dates';
 import { reflectionFor } from '../domain/wins';
+import { MOVEMENTS, movementDef } from '../domain/movement';
+import type { Movement } from '../domain/types';
 import { useApp } from '../state/app';
 import { Button, Choices, Field, LinkText, Section, Stepper, Txt } from './ui';
 
-const ideas = [
-  'Getting up from a chair felt easier',
-  'I could bend my knees more comfortably',
-  'I walked farther',
-  'I felt less tired after a workout',
-  'A new movement felt more natural',
-  'I finished my first kettlebell workout',
-].map(label => ({ id: label, label }));
+/** Everyday wins, each linked to the movement it reflects where there is one. */
+const IDEAS: { label: string; movement: Movement | null }[] = [
+  ...MOVEMENTS.map(m => ({ label: m.winPrompt, movement: m.id })),
+  { label: 'I could bend my knees more comfortably', movement: null },
+  { label: 'I felt less tired after a workout', movement: null },
+  { label: 'A new movement felt more natural', movement: null },
+  { label: 'I finished my first kettlebell workout', movement: null },
+];
+const ideas = IDEAS.map(x => ({ id: x.label, label: x.label }));
+const MOVEMENT_CHOICES: { id: Movement | 'none'; label: string }[] = [...MOVEMENTS.map(m => ({ id: m.id, label: m.label })), { id: 'none', label: 'None' }];
 
 
 export function EverydayWins() {
@@ -24,6 +28,7 @@ export function EverydayWins() {
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reflecting, setReflecting] = useState(false);
+  const [movement, setMovement] = useState<Movement | null>(null);
   const today = actions.todayKey();
   const wins = s.milestones.filter(m => m.kind === 'personal' && m.achievedOn)
     .sort((a, b) => b.achievedOn!.localeCompare(a.achievedOn!));
@@ -35,7 +40,7 @@ export function EverydayWins() {
   async function save() {
     setBusy(true);
     try {
-      if (await attempt(() => actions.recordWin(text, date))) {
+      if (await attempt(() => actions.recordWin(text, date, movement))) {
         setExpanded(true);
         setWriting(false);
         setReflecting(false);
@@ -46,9 +51,11 @@ export function EverydayWins() {
   return <Section title="What I Can Do Now">
     {writing ? <>
       <Txt>{reflecting ? reflection : 'What felt easier? Pick an idea or write your own.'}</Txt>
-      <Choices options={ideas} value={text} onChange={setText} />
+      <Choices options={ideas} value={text} onChange={(t) => { setText(t); setMovement(IDEAS.find(x => x.label === t)?.movement ?? null); }} />
       <Field label="My win" value={text} onChangeText={setText} maxLength={140}
         placeholder="I walked to the corner and back" multiline />
+      <Txt v="small" color="muted">Which movement does it relate to? Optional.</Txt>
+      <Choices options={MOVEMENT_CHOICES} value={movement ?? 'none'} onChange={(m) => setMovement(m === 'none' ? null : m)} />
       <Stepper label="Day" value={relativeDay(date, today)}
         onMinus={() => date > earliest && setDate(addDays(date, -1))}
         onPlus={() => date < today && setDate(addDays(date, 1))} />
@@ -58,14 +65,14 @@ export function EverydayWins() {
       {!thisWeek && <View style={{ gap: space.s }}>
         <Txt v="caption" color="muted">THIS WEEK’S REFLECTION</Txt>
         <Txt>{reflection}</Txt>
-        <LinkText title="Answer it" onPress={() => { setText(''); setDate(today); setReflecting(true); setWriting(true); }} />
+        <LinkText title="Answer it" onPress={() => { setText(''); setMovement(null); setDate(today); setReflecting(true); setWriting(true); }} />
       </View>}
       {!wins.length && <Txt color="muted">What feels easier than it used to? Even getting out of a chair more comfortably counts.</Txt>}
       <Button title="Add a win" kind="secondary" onPress={() => {
-        setText(''); setDate(today); setWriting(true);
+        setText(''); setMovement(null); setDate(today); setWriting(true);
       }} />
       {(expanded ? wins : wins.slice(0, 3)).map(m =>
-        <Txt key={m.id}><Txt color="muted" v="small">{formatDate(m.achievedOn!)} · </Txt>{m.title}</Txt>
+        <Txt key={m.id}><Txt color="muted" v="small">{formatDate(m.achievedOn!)} · </Txt>{m.title}{m.movement ? <Txt color="accentText" v="small"> · {movementDef(m.movement).label}</Txt> : null}</Txt>
       )}
       {wins.length > 3 && <LinkText title={expanded ? 'Show fewer' : 'See all wins'} onPress={() => setExpanded(!expanded)} />}
     </>}

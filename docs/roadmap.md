@@ -16,8 +16,15 @@ Web push reminders run on Vercel (private Blob storage and Queues, inside the in
 
 22 exercises have a video and 10 have start and finish drawings. The new videos are 7 kettlebell clips by Taco fleur (Wikimedia Commons). The drawings come from Everkinetic. Every one was checked by eye against its exercise, and each is credited on screen under its CC BY-SA licence. Barbell Romanian deadlift, calf press, farmer's carry and bent-over kettlebell row were left out because the only licensed material shows a different movement.
 
+## Done • Strength for Life
+
+Strength for Life is the main approach for new installs. It's built on seven movements: squat, hinge, lunge, push, pull, rotation and anti-rotation, and gait and carries. All 86 exercises are classified by hand, and isolation work stays as "supporting". There are three full-body workouts, built only from options that suit your range settings: A Foundational Strength, B Movement and Stability, C Everyday Strength.
+
+Movement Balance appears on the Workout and Progress screens. Each movement has its own page. You can defer a movement, save it for later or mark it to discuss with your physical therapist. Movement wins and check-ins are logged, and a monthly reflection is written only from what you logged. Existing installs stay on their current plan until you choose to switch, and switching saves your current workouts as collections first.
+
 ## Now
 
+- Demonstrations for the 12 new Strength for Life exercises, which cover lunge, rotation and gait. Treadmill walking and seated rotation also need demonstrations.
 - Demonstrations for the remaining 42 exercises. Original FitBritt animations (concepts made in Blender, not yet published) need a professional movement review before any are shipped.
 
 ## Next
@@ -28,7 +35,7 @@ Web push reminders run on Vercel (private Blob storage and Queues, inside the in
 ## Later
 
 - Apple Health integration.
-- A native Apple Watch companion app.
+- A native Apple Watch companion app. It would cover walking distance, walking consistency, workout duration, activity history, Strength for Life sessions, movement pattern history, rest timers, exercise completion and comfort ratings you enter yourself. The PWA keeps working without it.
 - Workout controls and rest timers on the wrist.
 - Automatic activity tracking.
 - Post-workout check-ins for energy, knee comfort, difficulty and confidence.

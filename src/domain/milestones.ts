@@ -8,7 +8,7 @@ import { countsAsVisit } from './workoutSchedule';
 export const FIRST_TARGET_ID = 'first-target';
 
 const base = (id: string, kind: Milestone['kind'], title: string, targetKg: number | null = null): Milestone =>
-  ({ id, kind, title, targetKg, achievedOn: null, celebrated: false, userDefined: false });
+  ({ id, kind, title, targetKg, achievedOn: null, celebrated: false, userDefined: false, movement: null });
 
 export const BUILT_IN_MILESTONES: Milestone[] = [
   base('visits-1', 'workouts', 'First workout'),

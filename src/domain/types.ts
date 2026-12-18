@@ -40,7 +40,16 @@ export interface UserPreferences {
   warmupMinutes: number;
   /** Kettlebells at home. Each entry is one size, with how many of that size you have. */
   kettlebells: OwnedWeight[];
+  /** Strength for Life (three full-body workouts around the seven movements), or the original upper/lower plan. */
+  approach: TrainingApproach;
+  /** Movements set aside by the user. Only the user changes this: nothing unlocks on its own. */
+  movementPlan: MovementPlan;
 }
+export type TrainingApproach = 'strength-for-life' | 'classic';
+/** The seven fundamental human movement patterns FitBritt is built around. */
+export type Movement = 'squat' | 'hinge' | 'lunge' | 'push' | 'pull' | 'rotation' | 'gait';
+/** Deferred: left out of workouts. Later: saved to come back to. Discuss: a question for the physical therapist. */
+export interface MovementPlan { deferred: Movement[]; later: Movement[]; discuss: Movement[] }
 export interface OwnedWeight { load: number; unit: LoadUnit; count: number }
 
 export type Allergen =
@@ -91,7 +100,7 @@ export type Muscle =
 
 /** The equipment family an exercise belongs to. "Supported" is a separate flag, since it cuts across these. */
 export type ExerciseKind = 'machine' | 'kettlebell' | 'dumbbell' | 'barbell' | 'cable' | 'bodyweight' | 'mobility' | 'cardio';
-export type Pattern = 'push' | 'pull' | 'hinge' | 'squat' | 'carry' | 'core' | 'single-joint' | 'full-body' | 'mobility' | 'cardio';
+export type Pattern = 'push' | 'pull' | 'hinge' | 'squat' | 'lunge' | 'rotation' | 'carry' | 'core' | 'single-joint' | 'full-body' | 'mobility' | 'cardio';
 export type Level = 'beginner' | 'intermediate' | 'advanced';
 /** 0 none, 1 low, 2 moderate, 3 high. For knees: 0 straight, 1 slight bend, 2 to about a right angle, 3 deeper. */
 export type Demand = 0 | 1 | 2 | 3;
@@ -329,6 +338,14 @@ export interface NotificationRecord {
 export interface Milestone {
   id: string; kind: 'weight-loss' | 'weight-target' | 'workouts' | 'week' | 'month' | 'return' | 'personal';
   title: string; targetKg: number | null; achievedOn: DateKey | null; celebrated: boolean; userDefined: boolean;
+  /** For everyday wins: the movement it relates to, if the user picked one. */
+  movement: Movement | null;
+}
+/** How a movement feels in everyday life, in the user's own words. Only ever what was logged. */
+export type Ease = 'harder' | 'same' | 'easier';
+export type Confidence = 'low' | 'some' | 'high';
+export interface MovementCheck {
+  id: string; date: DateKey; movement: Movement; ease: Ease | null; confidence: Confidence | null; comfort: 'uncomfortable' | 'okay' | 'comfortable' | null; note: string; createdAt: string;
 }
 export type WeekFeeling = 'great' | 'good' | 'difficult' | 'overwhelming';
 export interface WeeklyReview {

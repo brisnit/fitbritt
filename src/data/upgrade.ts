@@ -20,6 +20,12 @@ const STEPS: Record<number, Step> = {
     ...(t.health && { health: (t.health as object[]).map((h) => ({ kneeRange: null, rangePrefs: [], ...h })) }),
     ...(t.machineSettings && { machineSettings: (t.machineSettings as object[]).map((m) => ({ count: null, ...m })) }),
   }),
+  // Strength for Life: everyone keeps their own plan, nothing is set aside, and earlier wins have no movement.
+  4: (t) => ({
+    ...t,
+    ...(t.preferences && { preferences: (t.preferences as object[]).map((p) => ({ approach: 'classic', movementPlan: { deferred: [], later: [], discuss: [] }, ...p })) }),
+    ...(t.milestones && { milestones: (t.milestones as object[]).map((m) => ({ movement: null, ...m })) }),
+  }),
 };
 
 export const upgradeRows = (tables: TableRows, from: number): TableRows =>

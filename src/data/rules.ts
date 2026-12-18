@@ -23,7 +23,8 @@ export const NULLABLE: Partial<Record<Name, string[]>> = {
   groceryItems: ['ingredientId', 'qty'],
   days: ['focus'],
   notifications: ['itemId'],
-  milestones: ['targetKg', 'achievedOn'],
+  milestones: ['targetKg', 'achievedOn', 'movement'],
+  movementChecks: ['ease', 'confidence', 'comfort'],
   reviews: ['feeling'],
 };
 
@@ -40,10 +41,12 @@ export const CHILDREN: { table: Name; column: string; parent: Name }[] = [
 
 const single = (r: Row) => r.id === 'me';
 export const CHECKS: Partial<Record<Name, (row: Row) => boolean>> = {
-  profile: single, preferences: single, health: single, notificationPrefs: single,
+  profile: single, health: single, notificationPrefs: single,
   weights: (r) => (r.kg as number) >= 27 && (r.kg as number) <= 454,
   measurements: (r) => (r.cm as number) > 0,
   sessions: (r) => ['active', 'completed', 'partial', 'stopped'].includes(r.status as string),
   workingWeights: (r) => (r.load as number) >= 0,
   machineSettings: (r) => r.count === null || r.count === 1 || r.count === 2,
+  preferences: (r) => r.id === 'me' && (r.approach === 'strength-for-life' || r.approach === 'classic'),
+  movementChecks: (r) => ['squat', 'hinge', 'lunge', 'push', 'pull', 'rotation', 'gait'].includes(r.movement as string),
 };

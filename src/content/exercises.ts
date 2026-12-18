@@ -1,3 +1,4 @@
+import { FUNCTIONAL } from './functional';
 import type { Exercise } from '../domain/types';
 import { FREE_WEIGHTS } from './freeWeights';
 import { BODYWEIGHT } from './bodyweight';
@@ -235,6 +236,7 @@ export const EXERCISES: Exercise[] = [
   ...MACHINES.map((e) => ({ kind: 'machine' as const, level: 'beginner' as const, supported: e.seated, measure: 'reps' as const, ...META[e.id], ...e })),
   ...FREE_WEIGHTS,
   ...BODYWEIGHT,
+  ...FUNCTIONAL,
 ];
 
 /** Gym machines and cable stations, the only equipment the gym list filters. Free weights go by what you own. */

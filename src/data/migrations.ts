@@ -141,6 +141,17 @@ export const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   `,
+  // Strength for Life: the training approach, movements set aside, wins linked to a movement, and how movements feel.
+  // Everyone already here keeps their own workouts and plan until they choose to switch.
+  `
+  ALTER TABLE user_preferences ADD COLUMN approach TEXT NOT NULL DEFAULT 'classic' CHECK (approach IN ('strength-for-life', 'classic'));
+  ALTER TABLE user_preferences ADD COLUMN movement_plan TEXT NOT NULL DEFAULT '{"deferred":[],"later":[],"discuss":[]}';
+  ALTER TABLE milestones ADD COLUMN movement TEXT;
+  CREATE TABLE movement_checks (
+    id TEXT PRIMARY KEY, date TEXT NOT NULL, movement TEXT NOT NULL CHECK (movement IN ('squat', 'hinge', 'lunge', 'push', 'pull', 'rotation', 'gait')),
+    ease TEXT, confidence TEXT, comfort TEXT, note TEXT NOT NULL, created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export async function migrate(driver: Driver): Promise<void> {

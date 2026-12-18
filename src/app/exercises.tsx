@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { demoLabel } from '../components/demo';
 import { demoKind } from '../content/media';
-import { Button, Chip, Field, LinkText, Page, Row, Section, ToggleRow, Txt, goBack } from '../components/ui';
-import { KINDS, LEVELS, NO_FILTER, PATTERNS, activeFilters, matches, onGymList, usesWeight, type LibraryFilter } from '../domain/library';
+import { Button, Chip, Field, LinkText, Page, Press, Row, Section, ToggleRow, Txt, goBack } from '../components/ui';
+import { KINDS, LEVELS, NO_FILTER, activeFilters, matches, onGymList, usesWeight, type LibraryFilter } from '../domain/library';
+import { MOVEMENTS, isSupporting, relatedTo } from '../domain/movement';
+import { MovementIcon } from '../components/movementIcon';
 import type { Exercise, Muscle } from '../domain/types';
 import { useApp } from '../state/app';
 import * as sel from '../state/selectors';
-import { space } from '../theme';
+import { radius, space, useTheme } from '../theme';
 
 const MUSCLES: Muscle[] = ['chest', 'upper back', 'lats', 'shoulders', 'biceps', 'triceps', 'forearms', 'core', 'lower back', 'glutes', 'quads', 'hamstrings', 'outer hips', 'inner thighs', 'calves'];
 const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
@@ -20,6 +22,7 @@ const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
 export default function Exercises() {
   const { pick, to } = useLocalSearchParams<{ pick?: string; to?: string }>();
   const { s, actions, attempt } = useApp();
+  const { c } = useTheme();
   const router = useRouter();
   const [f, setF] = useState<LibraryFilter>(NO_FILTER);
   const [open, setOpen] = useState(false);
@@ -30,6 +33,7 @@ export default function Exercises() {
     favorites,
     hasEquipment: (e: Exercise) => (onGymList(e) ? !equipment.length || equipment.includes(e.equipment) : e.equipment === 'Kettlebell' ? sel.prefs(s).kettlebells.length > 0 : true),
     outside: (e: Exercise) => { const c = sel.check(s, e); return c.range ? c.reasons : []; },
+    relates: (e: Exercise) => ({ movements: relatedTo(e), supporting: isSupporting(e) }),
   };
   const pool = sel.library(s).filter((e) => !pick || usesWeight(e));
   const shown = pool.filter((e) => matches(e, f, ctx));
@@ -60,6 +64,15 @@ export default function Exercises() {
       subtitle={pick ? 'Choose the exercise this setup is for.' : template ? `${template.items.length} of 10 exercises so far.` : `${pool.length} exercises. Bit by bit.`}>
       <Field label="Search" value={f.q} onChangeText={(q) => set({ q })} placeholder="Name, muscle or equipment" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s, paddingVertical: space.s }}>
+        {MOVEMENTS.map((m) => (
+          <Press key={m.id} role="radio" feel="select" selected={f.movement === m.id} label={`${m.label} movements`} onPress={() => set({ movement: f.movement === m.id ? null : m.id })}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: space.m, borderRadius: radius.full, backgroundColor: f.movement === m.id ? c.accent : c.raised }}>
+            <MovementIcon movement={m.id} size={20} color={f.movement === m.id ? c.onAccent : c.text} />
+            <Txt v="small" style={{ color: f.movement === m.id ? c.onAccent : c.text }}>{m.label}</Txt>
+          </Press>
+        ))}
+      </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s, paddingVertical: space.s }}>
         <Chip label="All" selected={!f.kind && !f.favorites} onPress={() => set({ kind: null, favorites: false })} />
         <Chip label="Favourites" selected={f.favorites} onPress={() => set({ favorites: !f.favorites })} />
         {KINDS.map((k) => <Chip key={k.id} label={k.label} selected={f.kind === k.id} onPress={() => set({ kind: f.kind === k.id ? null : k.id })} />)}
@@ -73,9 +86,9 @@ export default function Exercises() {
         <Section title="Muscle"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
           {MUSCLES.map((m) => <Chip key={m} label={cap(m)} selected={f.muscle === m} onPress={() => set({ muscle: f.muscle === m ? null : m })} />)}
         </View></Section>
-        <Section title="Movement"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
-          {PATTERNS.map((p) => <Chip key={p.id} label={p.label} selected={f.pattern === p.id} onPress={() => set({ pattern: f.pattern === p.id ? null : p.id })} />)}
-        </View></Section>
+        <Section title="Supporting exercises"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+          <Chip label="Supporting only" selected={f.movement === 'supporting'} onPress={() => set({ movement: f.movement === 'supporting' ? null : 'supporting' })} />
+        </View><Txt v="small" color="muted">Curls, leg extensions, hip abduction and others that strengthen muscles the seven movements rely on.</Txt></Section>
         <Section title="Experience and position"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
           {LEVELS.map((l) => <Chip key={l.id} label={l.label} selected={f.level === l.id} onPress={() => set({ level: f.level === l.id ? null : l.id })} />)}
           <Chip label="Seated" selected={f.position === 'seated'} onPress={() => set({ position: f.position === 'seated' ? null : 'seated' })} />

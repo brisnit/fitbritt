@@ -10,10 +10,11 @@ import { milestoneTitle, nextWeightGoal } from '../domain/milestones';
 import { pickMachine, planLoad, type LoadPlan } from '../domain/progression';
 import { activeDates, buildReview } from '../domain/review';
 import { activeHold, checkExercise, exerciseGate, substitutes } from '../domain/safety';
-import { handsOf, measureOf, usesWeight } from '../domain/library';
+import { autoEligible, handsOf, measureOf, usesWeight } from '../domain/library';
 import { COLLECTIONS } from '../content/collections';
 import type { SessionItem, SessionState } from '../domain/session';
-import type { Exercise, ExerciseNote, GymMachine, MachineSettings, Meal, TemplateItem, WorkoutCollection, WorkoutSession } from '../domain/types';
+import type { Exercise, ExerciseNote, GymMachine, MachineSettings, Meal, Movement, TemplateItem, WorkoutCollection, WorkoutSession } from '../domain/types';
+import { buildStrengthForLife, countsToward, EMPTY_PLAN, isDeferred, learningExercises, MOVEMENTS, movementStatus, periodStart, practised, type MovementStatus, type Period, type Practice } from '../domain/movement';
 import { summarizeWeight } from '../domain/weight';
 import { isGymDay, nextTemplate, weekProgress } from '../domain/workoutSchedule';
 
@@ -73,7 +74,26 @@ export const favoriteExercises = (s: Snapshot) => s.exerciseNotes.filter((n) => 
 export const approvedExercises = (s: Snapshot) => s.exerciseNotes.filter((n) => n.status === 'approved').map((n) => n.exerciseId);
 /** One place that knows everything that decides whether an exercise suits this person. */
 export const check = (s: Snapshot, ex: Exercise) => checkExercise(ex, health(s), prefs(s).equipment, approvedExercises(s));
-export const swapsFor = (s: Snapshot, ex: Exercise, exclude: string[] = []) => substitutes(ex, library(s), health(s), prefs(s).equipment, exclude, approvedExercises(s));
+/** Swaps never bring back a movement the user has deferred. */
+export const swapsFor = (s: Snapshot, ex: Exercise, exclude: string[] = []) => substitutes(ex, library(s), health(s), prefs(s).equipment, exclude, approvedExercises(s)).filter((e) => !isDeferred(e, movementPlan(s)));
+export const movementPlan = (s: Snapshot) => prefs(s).movementPlan ?? EMPTY_PLAN;
+/** The three Strength for Life workouts, built around this person's settings and deferred movements. */
+export const strengthForLife = (s: Snapshot) => buildStrengthForLife(library(s), (e) => check(s, e).level !== 'blocked', movementPlan(s));
+/** Exercises that practise a movement and suit the user's settings right now. */
+export const suitableFor = (s: Snapshot, m: Movement) => library(s).filter((e) => countsToward(e).includes(m) && autoEligible(e) && check(s, e).level !== 'blocked');
+
+export interface MovementRow { id: Movement; status: MovementStatus; practice: Practice | null }
+/** The Movement Balance for a period: from completed exercises only, never from what was merely scheduled. */
+export function movementBalance(s: Snapshot, period: Period, today: DateKey): MovementRow[] {
+  const from = periodStart(period, today);
+  const byId = (id: string) => exerciseById(s, id);
+  const now = practised(s.results, byId, from, today);
+  const before = new Set(practised(s.results, byId, '0000-01-01', addDays(from, -1)).keys());
+  const next = template(s);
+  const planned = new Set((next ? suitableItems(s, next.items) : []).flatMap((i) => { const e = byId(i.exerciseId); return e ? countsToward(e) : []; }));
+  const input = { practisedNow: now, practisedBefore: before, planned, plan: movementPlan(s), learning: learningExercises(s.exerciseNotes, byId), suitable: (m: Movement) => suitableFor(s, m) };
+  return MOVEMENTS.map((m) => ({ id: m.id, status: movementStatus(m.id, input), practice: now.get(m.id) ?? null }));
+}
 
 /** Built-in collections, each replaced by the user's edited copy when there is one, then the user's own. */
 export function collections(s: Snapshot): WorkoutCollection[] {
@@ -116,12 +136,12 @@ export function sessionItem(s: Snapshot, t: TemplateItem, machineId = machineFor
   };
 }
 
-/** Template exercises, minus any that are ruled out, each replaced by a suitable swap when there is one. */
+/** Template exercises, minus deferred movements and anything ruled out, each ruled-out one replaced by a suitable swap when there is one. */
 export function suitableItems(s: Snapshot, items: TemplateItem[]): TemplateItem[] {
   const out: TemplateItem[] = [];
   for (const item of items) {
     const ex = exerciseById(s, item.exerciseId);
-    if (!ex) continue;
+    if (!ex || isDeferred(ex, movementPlan(s))) continue;
     if (check(s, ex).level !== 'blocked') { out.push(item); continue; }
     const taken = [...out, ...items].map((x) => x.exerciseId);
     const swap = swapsFor(s, ex, taken)[0];

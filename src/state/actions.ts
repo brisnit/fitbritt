@@ -1,4 +1,5 @@
-import { DEFAULT_HEALTH, DEFAULT_NOTIFICATIONS, DEFAULT_PREFERENCES, DEFAULT_PROFILE, DEFAULT_TEMPLATES, emptyDay } from '../data/defaults';
+import { CLASSIC_TEMPLATES, DEFAULT_HEALTH, DEFAULT_NOTIFICATIONS, DEFAULT_PREFERENCES, DEFAULT_PROFILE, DEFAULT_TEMPLATES, emptyDay } from '../data/defaults';
+import { isMovement, togglePlan } from '../domain/movement';
 import { newId, type Repos, type Store } from '../data/store';
 import { selectCoach } from '../domain/coach';
 import { addDays, toKey, weekDays, weekStart, weekday, type DateKey } from '../domain/dates';
@@ -10,7 +11,7 @@ import { reviewLines, shouldSimplify } from '../domain/review';
 import { reduce, sessionOutcome, createSession, trimForShort, type SessionEvent, type SessionItem, type SessionState } from '../domain/session';
 import type {
   CheckInKind, DayState, ExerciseNote, Fullness, TemplateItem, WorkoutCollection, GroceryItem, GymMachine, HealthRestrictions, MachineSettings, Meal, MealLogKind, MealSlot, Milestone, MoodLevel,
-  NotificationPreferences, NotificationRecord, Section, UserPreferences, UserProfile, WeekFeeling, WeightSource, WorkoutSession, WorkoutTemplate,
+  Movement, MovementCheck, MovementPlan, TrainingApproach, NotificationPreferences, NotificationRecord, Section, UserPreferences, UserProfile, WeekFeeling, WeightSource, WorkoutSession, WorkoutTemplate,
 } from '../domain/types';
 import { countsAsVisit, looksLikeSame, MAX_MINUTES } from '../domain/workoutSchedule';
 import { MAX_KG, MIN_KG } from '../domain/units';
@@ -119,8 +120,11 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
         await r.preferences.put({ ...sel.prefs(s()), ...input.prefs, id: 'me' });
         await r.health.put({ ...sel.health(s()), ...input.health, id: 'me' });
         if (input.currentKg !== null) await r.weights.put({ id: newId('w'), date: todayKey(), loggedAt: iso(), kg: input.currentKg, note: '' });
-        if (input.firstTargetKg !== null) await r.milestones.put({ id: FIRST_TARGET_ID, kind: 'weight-target', title: '', targetKg: input.firstTargetKg, achievedOn: null, celebrated: false, userDefined: true });
+        if (input.firstTargetKg !== null) await r.milestones.put({ id: FIRST_TARGET_ID, kind: 'weight-target', title: '', targetKg: input.firstTargetKg, achievedOn: null, celebrated: false, userDefined: true, movement: null });
       });
+      // Untouched starter workouts are rebuilt around the answers just given. Anything the user changed stays.
+      const untouched = !s().sessions.length && JSON.stringify([...s().templates].sort((a, b) => a.position - b.position)) === JSON.stringify(DEFAULT_TEMPLATES);
+      if (untouched && sel.prefs(s()).approach === 'strength-for-life') await store.write(async (r) => { for (const t of sel.strengthForLife(s())) await r.templates.put(t); });
     },
 
     // ── Body ─────────────────────────────────────────────────────────────
@@ -139,7 +143,7 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
     deleteMeasurement: (id: string) => store.write((r) => r.measurements.remove(id)),
     addPhoto: (file: string, note = '') => store.write((r) => r.photos.put({ id: newId('p'), date: todayKey(), file, note })),
     deletePhoto: (id: string) => store.write((r) => r.photos.remove(id)),
-    recordWin: (input: string, date: DateKey) => store.write(async (r) => {
+    recordWin: (input: string, date: DateKey, movement: Movement | null = null) => store.write(async (r) => {
       const title = input.trim();
       if (!title || title.length > 140) throw new Error('Describe your win in 1–140 characters.');
       if (date > todayKey()) throw new Error('Choose today or an earlier day.');
@@ -148,12 +152,43 @@ export function createActions(store: Store, clock: Clock = () => new Date()) {
       const pending = matches.find(m => !m.achievedOn);
       await r.milestones.put({
         id: pending?.id ?? newId('m'), kind: 'personal', title, targetKg: null,
-        achievedOn: date, celebrated: false, userDefined: true,
+        achievedOn: date, celebrated: false, userDefined: true, movement: isMovement(movement) ? movement : null,
       });
+    }),
+    /** How a movement feels in everyday life. Only what the user says: nothing here is ever inferred. */
+    recordMovementCheck: (c: Omit<MovementCheck, 'id' | 'createdAt'>) => store.write(async (r) => {
+      if (!isMovement(c.movement)) throw new Error('Choose a movement.');
+      if (c.date > todayKey()) throw new Error('Choose today or an earlier day.');
+      const note = c.note.trim();
+      if (note.length > 200) throw new Error('Keep the note to 200 characters.');
+      if (!c.ease && !c.confidence && !c.comfort && !note) throw new Error('Choose how it feels, or add a note.');
+      await r.movementChecks.put({ ...c, note, id: newId('mc'), createdAt: iso() });
+    }),
+    deleteMovementCheck: (id: string) => store.write((r) => r.movementChecks.remove(id)),
+    /** Defer, save for later, or mark to discuss with a physical therapist. Only ever changed by the user. */
+    toggleMovementPlan: (key: keyof MovementPlan, m: Movement) => store.write(async (r) => {
+      if (!isMovement(m)) throw new Error('Choose a movement.');
+      await r.preferences.put({ ...sel.prefs(s()), movementPlan: togglePlan(sel.movementPlan(s()), key, m), id: 'me' });
+    }),
+    /**
+     * Switches training approach, only after the user confirms. The current workouts are saved as collections
+     * first, so nothing is lost and they can be started or brought back at any time.
+     */
+    switchApproach: (approach: TrainingApproach) => store.write(async (r) => {
+      if (approach !== 'strength-for-life' && approach !== 'classic') throw new Error('Choose a training approach.');
+      if (sel.activeSession(s())) throw new Error('Finish or stop the workout in progress first.');
+      const current = [...s().templates].sort((a, b) => a.position - b.position);
+      const next = approach === 'strength-for-life' ? sel.strengthForLife(s()) : CLASSIC_TEMPLATES;
+      for (const t of current) {
+        await r.collections.put({ id: newId('col'), name: `${t.name}: ${t.focus}`, focus: `Saved on ${todayKey()}, before switching plans`, group: 'mine', minutes: null, items: t.items, createdAt: iso() });
+        await r.templates.remove(t.id);
+      }
+      for (const t of next) await r.templates.put(t);
+      await r.preferences.put({ ...sel.prefs(s()), approach, id: 'me' });
     }),
     async addMilestone(title: string, targetKg: number | null) {
       await store.write((r) => r.milestones.put({
-        id: newId('m'), kind: targetKg === null ? 'personal' : 'weight-target', title: title.trim(), targetKg, achievedOn: null, celebrated: false, userDefined: true,
+        id: newId('m'), kind: targetKg === null ? 'personal' : 'weight-target', title: title.trim(), targetKg, achievedOn: null, celebrated: false, userDefined: true, movement: null,
       }));
       await syncMilestones();
     },

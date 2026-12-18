@@ -17,7 +17,7 @@ export const TABLES = {
     id: 'text', units: 'text', theme: 'text', hideWeight: 'bool', workoutDays: 'json', weeklyTarget: 'num', workoutTime: 'num',
     wakeTime: 'num', bedTime: 'num', breakfastTime: 'num', lunchTime: 'num', dinnerTime: 'num', sweetTime: 'num',
     afternoonTime: 'num', eveningTime: 'num', foodLikes: 'json', foodDislikes: 'json', equipment: 'json',
-    gymName: 'text', haptics: 'bool', warmupMinutes: 'num', kettlebells: 'json',
+    gymName: 'text', haptics: 'bool', warmupMinutes: 'num', kettlebells: 'json', approach: 'text', movementPlan: 'json',
   }),
   health: def<Single<T.HealthRestrictions>>('health_restrictions', 'id', {
     id: 'text', heartCondition: 'bool', dizziness: 'bool', medicationLimits: 'bool', recentEvent: 'bool',
@@ -89,7 +89,10 @@ export const TABLES = {
     id: 'text', date: 'text', category: 'text', itemId: 'text', fireAt: 'text', status: 'text',
   }),
   milestones: def<T.Milestone>('milestones', 'id', {
-    id: 'text', kind: 'text', title: 'text', targetKg: 'num', achievedOn: 'text', celebrated: 'bool', userDefined: 'bool',
+    id: 'text', kind: 'text', title: 'text', targetKg: 'num', achievedOn: 'text', celebrated: 'bool', userDefined: 'bool', movement: 'text',
+  }),
+  movementChecks: def<T.MovementCheck>('movement_checks', 'id', {
+    id: 'text', date: 'text', movement: 'text', ease: 'text', confidence: 'text', comfort: 'text', note: 'text', createdAt: 'text',
   }),
   reviews: def<T.WeeklyReview>('weekly_reviews', 'weekStart', {
     weekStart: 'text', summary: 'text', feeling: 'text', simplifyNext: 'bool', createdAt: 'text',

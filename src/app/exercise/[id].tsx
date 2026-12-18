@@ -3,11 +3,12 @@ import { Bookmark, BookmarkCheck, Heart } from 'lucide-react-native';
 import { View } from 'react-native';
 import { Demo } from '../../components/demo';
 import { Accordion, Block, Bullets, Demands, Label, loadText, measureWord, Muscles, STATUSES } from '../../components/exerciseBits';
-import { Button, Chip, IconButton, LinkText, Page, Panel, Row, Txt, Wrap } from '../../components/ui';
+import { Button, Chip, IconButton, LinkText, Page, Panel, Press, Row, Txt, Wrap } from '../../components/ui';
 import { formatDate } from '../../domain/dates';
 import { isFreeWeight, measureOf, tipsOf, usesWeight } from '../../domain/library';
 import { setsDone } from '../../domain/session';
 import { STOP } from '../../content/shared';
+import { movementDef, movementInfo, requirements } from '../../domain/movement';
 import { useApp } from '../../state/app';
 import * as sel from '../../state/selectors';
 import { radius, space, useTheme } from '../../theme';
@@ -20,6 +21,11 @@ export default function ExerciseDetail() {
   if (!ex) return <Page title="Exercise not found"><Txt color="muted">It may have been removed.</Txt></Page>;
 
   const h = sel.health(s);
+  const info = movementInfo(ex);
+  const needs = requirements(ex);
+  const movementLine = info.role === 'foundation' && info.movement ? `Movement: ${movementDef(info.movement).label}${info.also.length ? `, also ${info.also.map((m) => movementDef(m).label.toLowerCase()).join(' and ')}` : ''}`
+    : info.role === 'combined' ? `Movements: ${info.also.map((m) => movementDef(m).label).join(', ')}`
+    : info.also.length ? `${info.role === 'supporting' ? 'Supporting exercise' : info.role === 'mobility' ? 'Mobility' : 'Conditioning'} for ${info.also.map((m) => movementDef(m).label.toLowerCase()).join(' and ')}` : '';
   const check = sel.check(s, ex);
   const note = sel.noteFor(s, ex.id);
   const blocked = h.blockedExercises.includes(ex.id);
@@ -70,6 +76,15 @@ export default function ExerciseDetail() {
           {check.range && <LinkText title="Train within my range" onPress={() => router.push('/range')} />}
         </Panel>
       )}
+
+      <Block label="What this helps you do">
+        {info.movement || info.also.length ? (
+          <Press role="link" onPress={() => router.push(`/movement/${info.movement ?? info.also[0]}`)} label={`${movementLine}. Opens the movement.`} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Txt v="strong" color="accentText">{movementLine}</Txt>
+          </Press>
+        ) : null}
+        {info.helps.length > 0 && <><Txt v="small" color="muted">Helps you:</Txt><Bullets items={info.helps} /></>}
+      </Block>
 
       <Block label="Works your"><Muscles ex={ex} /></Block>
       {!!ex.why && <Block label="Why this movement"><Txt>{ex.why}</Txt></Block>}
@@ -122,6 +137,8 @@ export default function ExerciseDetail() {
         {!!ex.differs && <><Label>How it compares</Label><Txt>{ex.differs}</Txt></>}
         {ex.family && <LinkText title={ex.family === 'hinge' ? 'All deadlift and hip-hinge variations' : 'Building toward squats'} onPress={() => router.push(`/movements?family=${ex.family}`)} />}
         <Label>What it asks of your body</Label><Demands ex={ex} />
+        <Label>At a glance</Label>
+        <Bullets items={[`Equipment: ${needs.equipment}`, `Knees: ${needs.range}`, needs.stability, needs.mobility, needs.accessibility.join('. '), `Technique: ${needs.technique}`]} />
         <Label>Stay safe</Label><Bullets items={[...ex.safety, ex.capacity]} /><Txt color="muted">{STOP}</Txt>
         <Txt v="small" color="muted">This is general education, not medical advice, and hasn’t been reviewed by a clinician for you.</Txt>
       </Accordion>

@@ -1,4 +1,4 @@
-import type { Demands, Exercise, ExerciseKind, HealthRestrictions, KneeRange, Level, Pattern, RangePref } from './types';
+import type { Demands, Exercise, ExerciseKind, HealthRestrictions, KneeRange, Level, Movement, Pattern, RangePref } from './types';
 
 /** Exercises added by hand may lack the newer details. These fill them in cautiously. */
 const UNKNOWN: Demands = { knee: 0, hip: 0, back: 0, balance: 0, cardio: 0, technique: 0, floor: false, kneeling: false, jumping: false, impact: 'none', ballistic: false, loadedSquat: false };
@@ -85,6 +85,8 @@ export interface LibraryFilter {
   kind: ExerciseKind | 'supported' | null;
   muscle: string | null;
   pattern: Pattern | null;
+  /** One of the seven movements, practised or supported, or supporting exercises only. */
+  movement: Movement | 'supporting' | null;
   level: Level | null;
   position: 'seated' | 'standing' | null;
   favorites: boolean;
@@ -95,15 +97,16 @@ export interface LibraryFilter {
   /** Hide demanding movements: low knee, hip, back and balance demands only. */
   gentle: boolean;
 }
-export const NO_FILTER: LibraryFilter = { q: '', kind: null, muscle: null, pattern: null, level: null, position: null, favorites: false, mine: false, range: true, gentle: false };
+export const NO_FILTER: LibraryFilter = { q: '', kind: null, muscle: null, pattern: null, movement: null, level: null, position: null, favorites: false, mine: false, range: true, gentle: false };
 
 const words = (e: Exercise) => [e.name, e.equipment, ...e.primary, ...e.secondary, kindOf(e), patternOf(e), e.why ?? ''].join(' ').toLowerCase();
-export function matches(e: Exercise, f: LibraryFilter, ctx: { favorites: readonly string[]; hasEquipment: (e: Exercise) => boolean; outside: (e: Exercise) => string[] }): boolean {
+export function matches(e: Exercise, f: LibraryFilter, ctx: { favorites: readonly string[]; hasEquipment: (e: Exercise) => boolean; outside: (e: Exercise) => string[]; relates?: (e: Exercise) => { movements: Movement[]; supporting: boolean } }): boolean {
   const q = f.q.trim().toLowerCase();
   if (q && !q.split(/\s+/).every((w) => words(e).includes(w.replace(/s$/, '')))) return false;
   if (f.kind && !inKind(e, f.kind)) return false;
   if (f.muscle && !e.primary.includes(f.muscle as never) && !e.secondary.includes(f.muscle as never)) return false;
   if (f.pattern && patternOf(e) !== f.pattern) return false;
+  if (f.movement && ctx.relates) { const r = ctx.relates(e); if (f.movement === 'supporting' ? !r.supporting : !r.movements.includes(f.movement)) return false; }
   if (f.level && levelOf(e) !== f.level) return false;
   if (f.position === 'seated' && !e.seated) return false;
   if (f.position === 'standing' && e.seated) return false;
@@ -113,7 +116,7 @@ export function matches(e: Exercise, f: LibraryFilter, ctx: { favorites: readonl
   if (f.range && ctx.outside(e).length) return false;
   return true;
 }
-export const activeFilters = (f: LibraryFilter) => [f.kind, f.muscle, f.pattern, f.level, f.position].filter(Boolean).length + (f.favorites ? 1 : 0) + (f.mine ? 1 : 0) + (f.gentle ? 1 : 0);
+export const activeFilters = (f: LibraryFilter) => [f.kind, f.muscle, f.pattern, f.movement, f.level, f.position].filter(Boolean).length + (f.favorites ? 1 : 0) + (f.mine ? 1 : 0) + (f.gentle ? 1 : 0);
 
 // ── Making it work ───────────────────────────────────────────────────────
 export type VariantKind = 'supported' | 'seated' | 'reduced' | 'equipment';

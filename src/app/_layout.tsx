@@ -83,7 +83,7 @@ function Failed({ message, retry, erase }: { message: string; retry: () => void;
   );
 }
 
-const SHEETS = ['check-in', 'log-weight', 'log-visit', 'log-food', 'what-to-eat', 'rough-day', 'move-workout', 'reminder', 'modify', 'range', 'downloads', 'exercise-history'];
+const SHEETS = ['check-in', 'log-weight', 'log-visit', 'log-food', 'what-to-eat', 'rough-day', 'move-workout', 'reminder', 'modify', 'range', 'downloads', 'exercise-history', 'strength-for-life'];
 
 function Navigator() {
   const { c, mode } = useTheme();

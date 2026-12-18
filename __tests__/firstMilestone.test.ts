@@ -58,7 +58,7 @@ describe('the saved milestone', () => {
   it('leaves older milestones and backups working', async () => {
     const a = await onboard(420, null, null);
     // What earlier versions saved: a weight to reach, with a generated id.
-    const old = { id: 'm_old', kind: 'weight-target' as const, title: '', targetKg: lbToKg(418), achievedOn: null, celebrated: false, userDefined: true };
+    const old = { id: 'm_old', kind: 'weight-target' as const, title: '', targetKg: lbToKg(418), achievedOn: null, celebrated: false, userDefined: true, movement: null };
     await a.store.write((r) => r.milestones.put(old));
     expect(nextWeightGoal(a.s.milestones, lbToKg(420), lbToKg(420))?.milestone.id).toBe('m_old');
     const file = createBackup(a.s);
