@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { hasDemo } from '../components/demo';
+import { demoLabel } from '../components/demo';
+import { demoKind } from '../content/media';
 import { Button, Chip, Field, LinkText, Page, Row, Section, ToggleRow, Txt, goBack } from '../components/ui';
 import { KINDS, LEVELS, NO_FILTER, PATTERNS, activeFilters, matches, onGymList, usesWeight, type LibraryFilter } from '../domain/library';
 import type { Exercise, Muscle } from '../domain/types';
@@ -50,7 +51,7 @@ export default function Exercises() {
   };
   const detail = (e: Exercise) => {
     const c = sel.check(s, e);
-    const bits = [c.level === 'ok' ? `Works your ${e.primary.join(' and ')}` : c.reasons[0], e.equipment !== 'None' ? e.equipment : null, hasDemo(e.id) ? 'Video' : null];
+    const bits = [c.level === 'ok' ? `Works your ${e.primary.join(' and ')}` : c.reasons[0], e.equipment !== 'None' ? e.equipment : null, demoLabel(e.id)];
     return bits.filter(Boolean).join(' · ');
   };
 
@@ -97,7 +98,7 @@ export default function Exercises() {
           <Button kind="secondary" title="Clear search and filters" onPress={() => setF(NO_FILTER)} />
         </View>}
       </Section>
-      {!pick && !template && <Txt v="small" color="muted" style={{ marginTop: space.l }}>{pool.filter((e) => hasDemo(e.id)).length} of {pool.length} have a video demonstration. The rest show the muscles worked and form tips.</Txt>}
+      {!pick && !template && <Txt v="small" color="muted" style={{ marginTop: space.l }}>{pool.filter((e) => demoKind(e.id) === 'video').length} of {pool.length} have a video demonstration and {pool.filter((e) => demoKind(e.id) === 'stills').length} have start and finish drawings. The rest show the muscles worked and form tips.</Txt>}
     </Page>
   );
 }

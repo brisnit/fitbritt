@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bookmark, BookmarkCheck, Play } from 'lucide-react-native';
 import { View } from 'react-native';
-import { hasDemo } from '../components/demo';
+import { demoLabel } from '../components/demo';
 import { Label, demandWord, statusLabel } from '../components/exerciseBits';
 import { IconButton, Page, Panel, Press, Txt } from '../components/ui';
 import { HINGE_STEPS, SQUAT_STEPS, demandsOf, levelOf } from '../domain/library';
@@ -57,7 +57,7 @@ function Card({ ex }: { ex: Exercise }) {
           <Txt v="heading">{ex.name}</Txt>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'center' }}>
             <Txt v="caption" color="muted">{levelOf(ex)}</Txt>
-            {hasDemo(ex.id) && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Play size={12} color={c.accentText} /><Txt v="caption" color="accentText">Video</Txt></View>}
+            {demoLabel(ex.id) && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Play size={12} color={c.accentText} /><Txt v="caption" color="accentText">{demoLabel(ex.id)}</Txt></View>}
             {status && <Txt v="caption" color="accentText">{status}</Txt>}
           </View>
         </Press>

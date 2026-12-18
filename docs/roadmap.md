@@ -8,15 +8,33 @@ A section on Progress for everyday wins that have nothing to do with the scale. 
 
 74 exercises, 15 with verified video demonstrations (wger, CC BY-SA 4.0), a labelled diagram and tips for the rest, Train within my range, kettlebell collections, hinge and squat variations, per-setup history and offline downloads.
 
+## Done • Reminders
+
+Web push reminders run on Vercel (private Blob storage and Queues, inside the included Pro credit). Setting up a device needs a private setup code, kept out of the code and out of the app. Tested end to end in desktop Chrome. Not yet tested on an iPhone.
+
+## Done • Interim demonstrations
+
+22 exercises have a video and 10 have start and finish drawings. The new videos are 7 kettlebell clips by Taco fleur (Wikimedia Commons). The drawings come from Everkinetic. Every one was checked by eye against its exercise, and each is credited on screen under its CC BY-SA licence. Barbell Romanian deadlift, calf press, farmer's carry and bent-over kettlebell row were left out because the only licensed material shows a different movement.
+
 ## Now
 
-- Reminders: switch on the push service on Vercel (Blob and Queues within included credits) and test on an iPhone.
-- Demonstrations for the remaining 59 exercises: interim illustrations where licensing allows, and original FitBritt animations after movement review.
+- Demonstrations for the remaining 42 exercises. Original FitBritt animations (concepts made in Blender, not yet published) need a professional movement review before any are shipped.
 
 ## Next
 
 - Let people compare two notes about the same movement over time.
 - Offer a first kettlebell workout celebration when a completed session confirms one. Keep comfort and fatigue self-reported.
+
+## Later
+
+- Apple Health integration.
+- A native Apple Watch companion app.
+- Workout controls and rest timers on the wrist.
+- Automatic activity tracking.
+- Post-workout check-ins for energy, knee comfort, difficulty and confidence.
+- A monthly reflection on mobility and functional progress.
+- Secure, encrypted cloud backup and sync.
+- An original, FitBritt-branded 3D anatomical exercise library.
 
 ## Device checks
 

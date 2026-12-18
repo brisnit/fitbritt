@@ -1,8 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { COLLECTIONS } from '../src/content/collections';
 import { EQUIPMENT, EXERCISES } from '../src/content/exercises';
-import { DEMOS } from '../src/content/media';
+import { DEMOS, LICENSES, MEDIA_IDS, STILLS, demoKind } from '../src/content/media';
 import { DEFAULT_HEALTH } from '../src/data/defaults';
 import { MIGRATIONS } from '../src/data/migrations';
 import { SqlStore } from '../src/data/store';
@@ -60,22 +60,50 @@ describe('exercise library', () => {
 });
 
 describe('demonstrations', () => {
-  // Every clip was checked by eye against its exercise. A new mapping must be checked the same way and added here.
-  const VERIFIED = ['incline-press', 'supported-row', 'lat-pulldown', 'shoulder-press', 'lateral-raise', 'cable-curl', 'cable-pressdown', 'leg-curl', 'leg-press',
-    'db-seated-press', 'db-rdl', 'deadlift', 'sumo-deadlift', 'front-squat', 'back-squat'];
+  // Every clip and drawing was checked by eye against its exercise. A new mapping must be checked the same way and added here.
+  const VIDEOS = ['incline-press', 'supported-row', 'lat-pulldown', 'shoulder-press', 'lateral-raise', 'cable-curl', 'cable-pressdown', 'leg-curl', 'leg-press',
+    'db-seated-press', 'db-rdl', 'deadlift', 'sumo-deadlift', 'front-squat', 'back-squat',
+    'kb-standing-press', 'kb-floor-press', 'kb-suitcase-carry', 'kb-goblet-squat', 'kb-clean', 'kb-swing', 'kb-swing-one-hand'];
+  const ILLUSTRATED = ['chest-press', 'seated-row', 'bicep-curl', 'tricep-extension', 'leg-extension', 'hip-abduction', 'hip-adduction', 'db-deadlift', 'glute-bridge', 'pec-deck'];
+  const SOURCES = /^https:\/\/(wger\.de\/|commons\.wikimedia\.org\/wiki\/File:|github\.com\/everkinetic\/data$)/;
   const license = readFileSync(join(__dirname, '../public/media/LICENSE.md'), 'utf8');
-  it('maps only hand-checked clips, each to an exercise that exists', () => {
-    expect(Object.keys(DEMOS).sort()).toEqual([...VERIFIED].sort());
-    for (const id of Object.keys(DEMOS)) expect(ids.has(id)).toBe(true);
+  const there = (f: string) => ({ f, there: existsSync(join(__dirname, `../public/media/exercises/${f}`)) });
+  it('maps only hand-checked demonstrations, each to an exercise that exists', () => {
+    expect(Object.keys(DEMOS).sort()).toEqual([...VIDEOS].sort());
+    expect(Object.keys(STILLS).sort()).toEqual([...ILLUSTRATED].sort());
+    for (const id of MEDIA_IDS) expect(ids.has(id)).toBe(true);
+    expect(new Set(MEDIA_IDS).size).toBe(MEDIA_IDS.length);
+    expect(demoKind('kb-swing')).toBe('video');
+    expect(demoKind('pec-deck')).toBe('stills');
+    expect(demoKind('kb-turkish-get-up')).toBeNull();
   });
-  it('ships every file, credited under its licence', () => {
+  it('ships every video, credited under its licence', () => {
     for (const [id, d] of Object.entries(DEMOS)) {
       expect(d.file.startsWith(`${id}.`)).toBe(true);
-      for (const ext of ['mp4', 'jpg']) expect({ file: `${d.file}.${ext}`, there: existsSync(join(__dirname, `../public/media/exercises/${d.file}.${ext}`)) }).toEqual({ file: `${d.file}.${ext}`, there: true });
+      for (const ext of ['mp4', 'jpg']) expect(there(`${d.file}.${ext}`)).toEqual({ f: `${d.file}.${ext}`, there: true });
       expect(d.alt.length).toBeGreaterThan(20);
-      expect(d.sourceUrl).toMatch(/^https:\/\/wger\.de\//);
+      expect(d.sourceUrl).toMatch(SOURCES);
+      expect(LICENSES[d.license]).toBeTruthy();
       expect(license).toContain(d.sourceUrl);
+      expect(license).toContain(d.file.split('.')[0]);
     }
+  });
+  it('ships both positions of every drawing, labelled and credited', () => {
+    for (const [id, d] of Object.entries(STILLS)) {
+      expect(d.start.startsWith(`${id}-start.`)).toBe(true);
+      expect(d.finish.startsWith(`${id}-finish.`)).toBe(true);
+      for (const f of [d.start, d.finish]) expect(there(`${f}.png`)).toEqual({ f: `${f}.png`, there: true });
+      expect(d.startAlt).toMatch(/^Start: .{15,}/);
+      expect(d.finishAlt).toMatch(/^Finish: .{15,}/);
+      expect(d.sourceUrl).toMatch(SOURCES);
+      expect(LICENSES[d.license]).toBeTruthy();
+      expect(license).toContain(d.sourceUrl);
+      expect(license).toContain(`${id}-start`);
+    }
+  });
+  it('never ships a file that isn’t mapped, so nothing unchecked reaches the app', () => {
+    const files = new Set([...Object.values(DEMOS).flatMap((d) => [`${d.file}.mp4`, `${d.file}.jpg`]), ...Object.values(STILLS).flatMap((d) => [`${d.start}.png`, `${d.finish}.png`])]);
+    for (const f of readdirSync(join(__dirname, '../public/media/exercises'))) expect({ f, mapped: files.has(f) }).toEqual({ f, mapped: true });
   });
 });
 

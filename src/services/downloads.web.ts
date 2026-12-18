@@ -1,21 +1,21 @@
-import { DEMOS } from '../content/media';
-import { demoSource } from './demoSource.web';
+import { MEDIA_IDS } from '../content/media';
+import { mediaPaths } from './demoSource.web';
 
 /**
- * Exercise clips saved for offline use, in the same storage the service worker reads (web/sw.js). Clips hold no
+ * Exercise clips and drawings saved for offline use, in the same storage the service worker reads (web/sw.js). Clips hold no
  * personal information: they're the same public files for everyone.
  */
 const MEDIA = 'fitbritt-media';
 export const BUNDLED = false;
 export const supported = () => typeof caches !== 'undefined';
-const paths = (id: string) => { const s = demoSource(id); return s ? [s.video, s.poster] : []; };
+const paths = mediaPaths;
 
 /** Saved exercise ids, with how much space each takes. */
 export async function saved(): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   if (!supported()) return out;
   const cache = await caches.open(MEDIA);
-  for (const id of Object.keys(DEMOS)) {
+  for (const id of MEDIA_IDS) {
     let bytes = 0;
     for (const p of paths(id)) { const r = await cache.match(p); if (!r) { bytes = -1; break; } bytes += (await r.clone().blob()).size; }
     if (bytes > 0) out.set(id, bytes);
@@ -27,7 +27,7 @@ export async function saved(): Promise<Map<string, number>> {
 export async function download(ids: string[], progress?: (done: number, total: number) => void): Promise<number> {
   if (!supported()) return ids.length;
   const cache = await caches.open(MEDIA);
-  const todo = [...new Set(ids)].filter((id) => DEMOS[id]);
+  const todo = [...new Set(ids)].filter((id) => paths(id).length);
   let failed = 0;
   for (const [n, id] of todo.entries()) {
     for (const p of paths(id)) {
@@ -51,7 +51,7 @@ export async function remove(ids?: string[]): Promise<void> {
 export async function prune(): Promise<void> {
   if (!supported()) return;
   const cache = await caches.open(MEDIA);
-  const current = new Set(Object.keys(DEMOS).flatMap(paths));
+  const current = new Set(MEDIA_IDS.flatMap(paths));
   for (const req of await cache.keys()) if (!current.has(new URL(req.url).pathname)) await cache.delete(req);
 }
 

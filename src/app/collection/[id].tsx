@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowUp, Plus, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { hasDemo } from '../../components/demo';
+import { demoLabel } from '../../components/demo';
 import { measureWord } from '../../components/exerciseBits';
 import { Button, Field, IconButton, LinkText, Page, Panel, Row, Section, Stepper, Txt, goBack } from '../../components/ui';
 import { measureOf } from '../../domain/library';
@@ -63,7 +63,7 @@ export default function Collection() {
           if (!e) return null;
           const check = sel.check(s, e);
           const what = `${it.sets} × ${measureWord(measureOf(e), it.reps)}`;
-          if (!editing) return <Row key={it.exerciseId} title={e.name} detail={check.level === 'blocked' ? check.reasons[0] : [what, hasDemo(e.id) ? 'Video' : null].filter(Boolean).join(' · ')} onPress={() => router.push(`/exercise/${e.id}`)} last={i === c.items.length - 1} />;
+          if (!editing) return <Row key={it.exerciseId} title={e.name} detail={check.level === 'blocked' ? check.reasons[0] : [what, demoLabel(e.id)].filter(Boolean).join(' · ')} onPress={() => router.push(`/exercise/${e.id}`)} last={i === c.items.length - 1} />;
           const patch = (p: Partial<TemplateItem>) => items((x) => x.map((y, j) => (j === i ? { ...y, ...p } : y)));
           const max = measureOf(e) === 'seconds' ? 300 : measureOf(e) === 'minutes' ? 60 : 30;
           return (
