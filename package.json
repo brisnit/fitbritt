@@ -71,7 +71,11 @@
     "typecheck": "tsc --noEmit",
     "ios:device": "npx --yes --package=eas-cli@28.4.1 node scripts/ios.mjs device",
     "ios:build": "npx --yes --package=eas-cli@28.4.1 node scripts/ios.mjs build",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "db:hosted:status": "node scripts/hosted-db.mjs status",
+    "db:hosted:plan": "node scripts/hosted-db.mjs plan",
+    "db:hosted:push": "node scripts/hosted-db.mjs push",
+    "db:hosted:check": "node scripts/hosted-check.mjs"
   },
   "private": true,
   "engines": {

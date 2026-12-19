@@ -15,7 +15,7 @@ Use your own Supabase login, but give FitBritt an organization of its own. Then 
    - Plan: **Free**
 3. In the FitBritt organization, choose **New project**.
    - Name: `fitbritt`
-   - Database password: generate one and save it in your Passwords app. FitBritt never needs it.
+   - Database password: generate one and save it in your Passwords app. It's only used from your computer, to set up the tables (step 2). It never goes in the app.
    - Region: East US (North Virginia)
    - Compute: the free one
 4. **If it says you've reached the free project limit:** Supabase allows two active free projects per person, across all your organizations. Stop there and tell me. Don't pause or delete anything belonging to another project to make room unless you decide to.
@@ -24,10 +24,28 @@ Use your own Supabase login, but give FitBritt an organization of its own. Then 
 
 ## 2. Create the tables and security rules
 
-1. In the project, open **SQL Editor**, then **New query**.
-2. Paste the whole of [the Gym Ratz migration](../supabase/migrations/20261218000000_gym_ratz.sql), then choose **Run**. It should say "Success. No rows returned".
-3. Make another new query. Paste [the accounts migration](../supabase/migrations/20261218010000_accounts.sql) and choose **Run**.
-4. Open **Table Editor**. Every table should show **RLS enabled**.
+The tables come from the files in `supabase/migrations`, applied from your computer. That way the project records which ones it has, and later ones apply cleanly. Don't also paste them into the SQL Editor, or they'd be applied twice.
+
+There's no `supabase login` or `link`: those would sign the Supabase CLI in to every organization on your account. Instead, the database password goes in a private file on your computer, used only for the FitBritt project.
+
+1. Open `supabase/.env.hosted.local` in the project folder. Git ignores this file, so it never reaches GitHub.
+2. Paste the database password right after `SUPABASE_DB_PASSWORD=`, then save. If you don't have it, reset it in **Project Settings**, then **Database**. Don't send it to anyone, including me.
+3. Run these in order. Each one names the project it's about to use, and none of them prints the password.
+
+| Command | What it does |
+|---|---|
+| `npm run db:hosted:status` | Lists which migrations the project already has |
+| `npm run db:hosted:plan` | Shows what would be applied, without changing anything |
+| `npm run db:hosted:push` | Applies them |
+| `FITBRITT_PUBLISHABLE_KEY=sb_publishable_… npm run db:hosted:check` | Checks from the outside, as a signed-out visitor, using only the public key |
+
+The check confirms these things:
+- The tables exist, and a visitor sees nothing in them.
+- A visitor can't save a backup or create an invitation.
+- Profile photos have no public address.
+- There's no sample `todos` table.
+
+The scripts work only on FitBritt's project, `hhpbvhtvctqvoiiifoih`, and connect through Supabase's IPv4 session pooler.
 
 ## 3. A sender for sign-in codes
 
