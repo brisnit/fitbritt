@@ -10,6 +10,18 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
 execFileSync('npx', ['expo', 'export', '--platform', 'web', '--clear'], { cwd: root, stdio: 'inherit', env: { ...process.env, EXPO_NO_TELEMETRY: '1' } });
 
+// Says which account server this build talks to: only its address, never the key. Production has none.
+{
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+  const host = url ? new URL(url).host : '';
+  const key = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? '';
+  if (key.startsWith('sb_secret_') || /service_role/.test(key)) throw new Error('EXPO_PUBLIC_SUPABASE_KEY is a secret key. Only the publishable key may go in the app.');
+  const js = readdirSync(join(dist, '_expo/static/js/web')).map((f) => readFileSync(join(dist, '_expo/static/js/web', f), 'utf8')).join('');
+  console.log(host
+    ? `Account server: ${host} (in app: ${js.includes(host) ? 'yes' : 'NO'}; key: ${key.startsWith('sb_publishable_') ? 'publishable' : key.startsWith('eyJ') ? 'anon (legacy)' : key ? 'UNEXPECTED' : 'missing'}; env: ${process.env.EXPO_PUBLIC_FITBRITT_ENV || 'production'})`
+    : 'Account server: none');
+}
+
 const files = readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
   .map((f) => '/' + relative(dist, join(f.parentPath, f.name)).split(sep).join('/')).sort();
 
