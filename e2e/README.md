@@ -20,3 +20,7 @@ node run.cjs webkit             # one browser
 - the screens fit 320 px wide
 
 Afterwards `run.cjs` rebuilds the plain app, so `dist/` never keeps a build that points at the local copy.
+
+## Known intermittent failure
+
+On 22 December 2026, WebKit failed once in five runs: "The browser's storage stopped answering" during **Encrypt and back up**, on the run that started straight after Chrome. Four later WebKit runs passed, and storing keys in WebKit's on-device storage was checked separately and works. If it recurs, check how long the safety copy and key save take (`src/data/idb.ts` allows 8 s per transaction). See "Watch for" in [the setup guide](../docs/gym-ratz-setup.md).

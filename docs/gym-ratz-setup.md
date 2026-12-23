@@ -121,6 +121,25 @@ The preview has its own address, separate from fitbritt.vercel.app, so its data 
 
 **Don't set up reminders in the preview.** Its reminder server isn't configured, on purpose, so it can't affect your real reminders.
 
+### Watch for: "The browser's storage stopped answering"
+
+Seen once in five automated runs in WebKit, Safari's engine, on 22 December 2026. It happened while choosing **Encrypt and back up**, on a run that started while the computer was busy. The other four runs passed. It hasn't been seen on an iPhone yet.
+
+**What it means:** FitBritt gives each on-device storage step 8 seconds. If Safari doesn't answer in time, FitBritt stops and shows this message rather than guessing whether the step finished.
+
+**Is the data safe?** Nothing is lost:
+- the backup isn't uploaded
+- the full copy on the device stays as it was
+- the step can simply be tried again
+
+**On your iPhone, if you see it:**
+1. Note what you tapped and roughly how long it took.
+2. Tap **Encrypt and back up** again.
+3. If it keeps happening, close Safari completely, then reopen the preview.
+4. Tell me whether it happened once or keeps coming back, and whether Low Power Mode was on.
+
+If it shows up on the iPhone, the fix is to give that step longer or make it smaller. That needs a code change, not a setting.
+
 ## When it's time to use your real data
 
 Wait until you've approved it. Then accounts ship to fitbritt.vercel.app, and on the installed app you sign in and choose **Set up encrypted backup**. Before anything is sent:
