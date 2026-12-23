@@ -2,7 +2,7 @@
 --   Ava and Ben become partners. Cal is a stranger who keeps trying to get in.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(51);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-a000-00000000000a', 'ava.dbtest@example.test'),
@@ -28,7 +28,7 @@ select hasnt_column('public', 'profiles', 'email', 'Profiles hold no email');
 set local role anon;
 select throws_like($$select public.create_invitation()$$, '%permission denied%', 'Signed out: cannot invite');
 select throws_like($$select public.accept_invitation('anything')$$, '%permission denied%', 'Signed out: cannot accept');
-select is((select count(*) from public.profiles), 0::bigint, 'Signed out: sees no profiles');
+select throws_like($$select count(*) from public.profiles$$, '%permission denied%', 'Signed out: cannot read profiles at all');
 reset role;
 
 -- ── Profiles ──
@@ -65,7 +65,8 @@ insert into kept select 'pid', public.accept_invitation((select value from kept 
 select is((select count(*) from public.partnerships), 1::bigint, 'Ben is now Ava''s partner');
 select is((select display_name from public.profiles where id = '00000000-0000-4000-a000-00000000000a'), 'Ava', 'Partners see each other''s name');
 select is((select count(*) from public.private_backups), 0::bigint, 'Ben cannot see Ava''s private backup');
-update public.private_backups set ciphertext = 'b3ZlcndyaXR0ZW4' where user_id = '00000000-0000-4000-a000-00000000000a';
+select throws_like($$update public.private_backups set ciphertext = 'b3ZlcndyaXR0ZW4' where user_id = '00000000-0000-4000-a000-00000000000a'$$,
+  '%permission denied%', 'Ben''s attempt to write to Ava''s backup is refused');
 reset role;
 select is((select ciphertext from public.private_backups where user_id = '00000000-0000-4000-a000-00000000000a'), 'Y2lwaGVydGV4dA', 'Ben cannot overwrite Ava''s backup');
 
@@ -112,8 +113,10 @@ select lives_ok($$insert into public.live_events (id, session_id, user_id, seq, 
 reset role;
 
 select pg_temp.act('ava');
-update public.live_events set exercise = 'Changed' where id = '00000000-0000-4000-b000-000000000001';
-delete from public.live_events where id = '00000000-0000-4000-b000-000000000001';
+select throws_like($$update public.live_events set exercise = 'Changed' where id = '00000000-0000-4000-b000-000000000001'$$,
+  '%permission denied%', 'Changing a live entry is refused');
+select throws_like($$delete from public.live_events where id = '00000000-0000-4000-b000-000000000001'$$,
+  '%permission denied%', 'Deleting a live entry is refused');
 select is((select count(*) from public.live_events), 2::bigint, 'Ava sees Ben''s entries in their session');
 reset role;
 select is((select exercise from public.live_events where id = '00000000-0000-4000-b000-000000000001'), 'Goblet squat', 'Ava cannot change or delete Ben''s history');

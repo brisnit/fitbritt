@@ -2,6 +2,7 @@
 //   node scripts/hosted-db.mjs status   which migrations the hosted project has
 //   node scripts/hosted-db.mjs plan     what a push would apply (changes nothing)
 //   node scripts/hosted-db.mjs push     applies them
+//   node scripts/hosted-db.mjs schema <file> [schemas]  saves the structure (no data) of public, or the named schemas, to <file>
 // The password comes from supabase/.env.hosted.local (git-ignored) and never appears in output.
 // No `supabase login` or `link`: that would sign the CLI in to every organization on the account.
 import { spawn } from 'node:child_process';
@@ -20,9 +21,10 @@ const args = {
   status: ['migration', 'list'],
   plan: ['db', 'push', '--dry-run'],
   push: ['db', 'push', '--yes'],
+  schema: process.argv[3] && ['db', 'dump', '--schema', process.argv[4] ?? 'public', '-f', process.argv[3]],
 }[mode];
 if (!args) {
-  console.error('Use: node scripts/hosted-db.mjs status | plan | push');
+  console.error('Use: node scripts/hosted-db.mjs status | plan | push | schema <file> [schemas]');
   process.exit(2);
 }
 

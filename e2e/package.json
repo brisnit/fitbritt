@@ -1,0 +1,11 @@
+{
+  "name": "fitbritt-e2e",
+  "private": true,
+  "description": "Browser tests for the FitBritt web app. Fictional data only. Not part of the app build.",
+  "scripts": {
+    "accounts": "node accounts.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

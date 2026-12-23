@@ -40,12 +40,25 @@ There's no `supabase login` or `link`: those would sign the Supabase CLI in to e
 | `FITBRITT_PUBLISHABLE_KEY=sb_publishable_… npm run db:hosted:check` | Checks from the outside, as a signed-out visitor, using only the public key |
 
 The check confirms these things:
-- The tables exist, and a visitor sees nothing in them.
-- A visitor can't save a backup or create an invitation.
+- All 11 tables exist, and each one refuses a visitor outright ("permission denied"). That refusal is the intended answer, not an error.
+- A visitor can't create a profile, save a backup or create an invitation.
 - Profile photos have no public address.
 - There's no sample `todos` table.
 
 The scripts work only on FitBritt's project, `hhpbvhtvctqvoiiifoih`, and connect through Supabase's IPv4 session pooler.
+
+`node scripts/hosted-db.mjs schema <file> [schemas]` saves the database's structure (never its data) to a file, for checking access rules.
+
+### Table access
+
+New Supabase projects don't give the app's roles any access to new tables. So [the table access migration](../supabase/migrations/20261222000000_table_access.sql) states it for every table:
+
+- **Signed-out visitors:** nothing on any table.
+- **Signed-in people:** only the actions and columns the app needs. For example, a backup can be read or removed, but only written through `save_backup`. Live workout entries can be added, never changed or removed.
+- **Nobody:** gets `TRUNCATE` (wiping a whole table), which would skip row-level security.
+- **Tables added later:** start with no access, so each new migration has to grant what it needs.
+
+Row-level security still decides which rows: your own, and a partner's only while the partnership is active and they've chosen to share. [The access tests](../supabase/tests/access.test.sql) pin down every grant.
 
 ## 3. A sender for sign-in codes
 

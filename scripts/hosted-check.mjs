@@ -23,11 +23,16 @@ const call = async (path, init = {}) => {
 const health = await call('/auth/v1/health');
 ok(health.status === 200, 'sign-in service answers', health.status);
 
-// Tables exist, but RLS shows a signed-out visitor nothing.
-for (const table of ['profiles', 'private_backups', 'invitations', 'partnerships', 'shared_workouts']) {
-  const r = await call(`/rest/v1/${table}?select=*&limit=1`);
-  ok(r.status === 200 && r.body === '[]', `${table} exists and shows a visitor nothing`, `${r.status} ${r.body.slice(0, 80)}`);
+// A visitor is refused on every table: "permission denied" (42501) is the intended answer.
+// A missing table would answer "not found" (PGRST205) instead, so this also shows they all exist.
+const TABLES = ['profiles', 'private_backups', 'blocks', 'invitations', 'partnerships', 'sharing',
+  'shared_workouts', 'nudges', 'live_sessions', 'live_events', 'reactions'];
+for (const table of TABLES) {
+  const read = await call(`/rest/v1/${table}?select=*&limit=1`);
+  ok(refused(read), `${table} exists and refuses a visitor`, `${read.status} ${read.body.slice(0, 80)}`);
 }
+const write = await call('/rest/v1/profiles', { method: 'POST', body: JSON.stringify({ id: '00000000-0000-4000-a000-000000000000', display_name: 'x' }) });
+ok(refused(write), 'a visitor cannot create a profile', `${write.status} ${write.body.slice(0, 80)}`);
 
 const save = await call('/rest/v1/rpc/save_backup', {
   method: 'POST',

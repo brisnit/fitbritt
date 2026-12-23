@@ -1,7 +1,7 @@
 -- Accounts: encrypted backup revisions and private profile photos. Fictional people only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-a000-00000000000a', 'ava.dbtest@example.test'),
@@ -25,7 +25,7 @@ select throws_like($$select public.save_backup(1, 'c2FsdHNhbHRzYWx0c2FsdA', 'aXZ
   '%backup changed%', 'A device that is behind cannot overwrite newer data');
 select throws_like($$insert into public.private_backups (user_id, salt, iv, wrapped_key, key_iv, ciphertext) values (auth.uid(), 'c2FsdHNhbHRzYWx0c2FsdA', 'aXZpdml2aXZpdml2', 'd3JhcHBlZA', 'aXZpdml2aXZpdml2', 'eA')$$,
   '%', 'Writing a backup directly, without the revision check, is refused');
-update public.private_backups set rev = 99;
+select throws_like($$update public.private_backups set rev = 99$$, '%permission denied%', 'Editing a backup directly is refused');
 select is((select rev from public.private_backups), 2::bigint, 'The revision cannot be changed by hand');
 reset role;
 
